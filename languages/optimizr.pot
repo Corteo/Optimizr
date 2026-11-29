@@ -3994,3 +3994,47 @@ msgstr[1] ""
 #: functions/network.php
 msgid "The first %1$s sites of %2$s are shown."
 msgstr ""
+
+#: functions/dashboard-widget.php
+msgid "No audit yet"
+msgstr ""
+
+#: functions/dashboard-widget.php
+msgid "Pages cached"
+msgstr ""
+
+#. %s: date
+#: functions/dashboard-widget.php
+msgid "Cleared on %s"
+msgstr ""
+
+#. %s: number of other items to fix
+#: functions/dashboard-widget.php
+msgid "And %s other item →"
+msgid_plural "And %s other items →"
+msgstr[0] ""
+msgstr[1] ""
+
+#: functions/dashboard-widget.php
+msgid "Open Optimizr"
+msgstr ""
+
+#: functions/dashboard-widget.php
+msgid "WordPress dashboard widget"
+msgstr ""
+
+#: functions/dashboard-widget.php
+msgid "On the WordPress home dashboard, an Optimizr summary: items to fix, latest audit, cache and quick actions. Shown to administrators; each of them can hide it in Screen Options."
+msgstr ""
+
+#: functions/dashboard-widget.php
+msgid "Show the widget on the WordPress dashboard"
+msgstr ""
+
+#: functions/dashboard-widget.php
+msgid "Open the WordPress dashboard →"
+msgstr ""
+
+#: functions/tools.php
+msgid "Dashboard widget saved."
+msgstr ""

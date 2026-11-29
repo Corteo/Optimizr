@@ -4,6 +4,16 @@ Toutes les évolutions notables d'Optimizr sont consignées ici.
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et la numérotation suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
+## [7.26.0] - 2026-11-29
+
+### Ajouté
+- **Widget « Optimizr » sur le tableau de bord de WordPress** (Tableau de bord › Accueil, `functions/dashboard-widget.php`, `css/optimizr-dashboard-widget.css`). Il résume l'état du site sans ouvrir Optimizr :
+  - « Tout est en ordre » ou « N points à régler », avec les quatre premiers points et leur lien (mêmes vérifications que l'en-tête du tableau de bord d'Optimizr, `haptic_site_health_checks()`), puis « Et N autres points → ».
+  - Des tuiles d'indicateurs cliquables : score Performance du dernier audit (mobile, sinon ordinateur, en vert, orange ou rouge) et pages en cache quand le cache de pages est actif. Le filtre `haptic_dashboard_widget_tiles` permet d'en ajouter : Optimizr Pro 1.28.0 y met ses chiffres Google Search, la note Google et les pages introuvables.
+  - Les actions rapides du tableau de bord d'Optimizr (`haptic_dashboard_actions`) : ouvrir Optimizr, lancer un audit, vider le cache, et avec Optimizr Pro régénérer le sitemap. Les boutons sont ceux de WordPress et suivent le jeu de couleurs de l'administration.
+  - Le widget ne lit que des données déjà enregistrées : aucun appel à Google ni calcul lourd à l'ouverture du tableau de bord.
+- **Réglage « Widget du tableau de bord WordPress »** dans l'onglet Outils (option `haptic_dashboard_widget`, activée par défaut). Le widget n'est affiché qu'aux comptes qui peuvent régler Optimizr (administrateurs) ; chacun peut aussi le masquer ou le déplacer dans les « Options de l'écran » du tableau de bord, comme tout widget. Filtre `haptic_dashboard_widget_show` pour le masquer par code.
+
 ## [7.25.0] - 2026-11-24
 
 Première étape de la prise en charge des réseaux multisites (sous-domaines, sous-dossiers ou un domaine par site). Rien ne change sur un site simple.

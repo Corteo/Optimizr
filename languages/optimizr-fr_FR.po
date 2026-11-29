@@ -4006,3 +4006,47 @@ msgstr[1] "Réglages copiés vers %s sites."
 #: functions/network.php
 msgid "The first %1$s sites of %2$s are shown."
 msgstr "Les %1$s premiers sites sur %2$s sont affichés."
+
+#: functions/dashboard-widget.php
+msgid "No audit yet"
+msgstr "Aucun audit pour l'instant"
+
+#: functions/dashboard-widget.php
+msgid "Pages cached"
+msgstr "Pages en cache"
+
+#. %s: date
+#: functions/dashboard-widget.php
+msgid "Cleared on %s"
+msgstr "Vidé le %s"
+
+#. %s: number of other items to fix
+#: functions/dashboard-widget.php
+msgid "And %s other item →"
+msgid_plural "And %s other items →"
+msgstr[0] "Et %s autre point →"
+msgstr[1] "Et %s autres points →"
+
+#: functions/dashboard-widget.php
+msgid "Open Optimizr"
+msgstr "Ouvrir Optimizr"
+
+#: functions/dashboard-widget.php
+msgid "WordPress dashboard widget"
+msgstr "Widget du tableau de bord WordPress"
+
+#: functions/dashboard-widget.php
+msgid "On the WordPress home dashboard, an Optimizr summary: items to fix, latest audit, cache and quick actions. Shown to administrators; each of them can hide it in Screen Options."
+msgstr "Sur l'accueil du tableau de bord de WordPress, un résumé d'Optimizr : points à régler, dernier audit, cache et actions rapides. Affiché aux administrateurs ; chacun peut le masquer dans les « Options de l'écran »."
+
+#: functions/dashboard-widget.php
+msgid "Show the widget on the WordPress dashboard"
+msgstr "Afficher le widget sur le tableau de bord de WordPress"
+
+#: functions/dashboard-widget.php
+msgid "Open the WordPress dashboard →"
+msgstr "Ouvrir le tableau de bord de WordPress →"
+
+#: functions/tools.php
+msgid "Dashboard widget saved."
+msgstr "Widget du tableau de bord enregistré."

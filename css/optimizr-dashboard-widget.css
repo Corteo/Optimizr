@@ -1,0 +1,216 @@
+/*
+ * Optimizr — widget du tableau de bord de WordPress (functions/dashboard-widget.php).
+ * Chargée seulement sur wp-admin/index.php, après les jetons de design (css/optimizr-tokens.css).
+ * Les boutons du pied restent ceux de WordPress (.button), pour suivre le jeu de couleurs de l'administration.
+ */
+
+#optimizr_dashboard_widget .inside {
+    margin: 0;
+    padding: 0;
+}
+
+.optimizr-dw {
+    --odw-ok: var(--optimizr-ok, #0b6b35);
+    --odw-ok-dot: var(--optimizr-ok-dot, #008a45);
+    --odw-ok-soft: var(--optimizr-ok-soft, #e6f4ea);
+    --odw-warn: var(--optimizr-warn, #8a4b00);
+    --odw-warn-dot: var(--optimizr-warn-dot, #d97706);
+    --odw-warn-soft: var(--optimizr-warn-soft, #fcf1e0);
+    --odw-bad: var(--optimizr-bad, #b32d2e);
+    --odw-border: var(--optimizr-border, #e2e4e7);
+    --odw-border-soft: var(--optimizr-border-soft, #f0f0f1);
+    --odw-text: var(--optimizr-text, #1e1e1e);
+    --odw-muted: var(--optimizr-muted, #50575e);
+    --odw-accent: var(--optimizr-accent, #3858e9);
+    --odw-accent-soft: var(--optimizr-accent-soft, #eef1fd);
+    --odw-radius: var(--optimizr-radius-sm, 8px);
+    color: var(--odw-text);
+}
+
+/* État du site */
+.optimizr-dw__status {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 12px;
+    border-bottom: 1px solid var(--odw-border-soft);
+}
+
+.optimizr-dw__badge {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    color: #fff;
+    background: var(--odw-ok-dot);
+}
+
+.optimizr-dw__badge svg {
+    stroke-width: 2.6;
+}
+
+.optimizr-dw__status--warn .optimizr-dw__badge {
+    background: var(--odw-warn-dot);
+}
+
+.optimizr-dw__status-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.optimizr-dw__title {
+    font-size: 15px;
+    line-height: 1.3;
+}
+
+.optimizr-dw__intro {
+    color: var(--odw-muted);
+}
+
+/* Points à régler */
+.optimizr-dw__list {
+    margin: 0;
+    padding: 4px 12px;
+    border-bottom: 1px solid var(--odw-border-soft);
+}
+
+.optimizr-dw__row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    padding: 7px 0;
+}
+
+.optimizr-dw__row + .optimizr-dw__row {
+    border-top: 1px solid var(--odw-border-soft);
+}
+
+.optimizr-dw__dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--odw-warn-dot);
+}
+
+.optimizr-dw__label {
+    flex: 1;
+    min-width: 0;
+}
+
+.optimizr-dw__fix {
+    flex: none;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.optimizr-dw__row--more a {
+    text-decoration: none;
+}
+
+/* Indicateurs */
+.optimizr-dw__tiles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 12px;
+}
+
+.optimizr-dw__tile {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--odw-border);
+    border-radius: var(--odw-radius);
+    color: inherit;
+    text-decoration: none;
+    background: #fff;
+}
+
+a.optimizr-dw__tile:hover,
+a.optimizr-dw__tile:focus {
+    border-color: var(--odw-accent);
+    color: inherit;
+    background: var(--odw-accent-soft);
+}
+
+a.optimizr-dw__tile:focus {
+    outline: 2px solid transparent;
+    box-shadow: 0 0 0 2px var(--odw-accent);
+}
+
+.optimizr-dw__tile-label {
+    overflow: hidden;
+    color: var(--odw-muted);
+    font-size: 12px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.optimizr-dw__tile-value {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+}
+
+.optimizr-dw__tile-value.is-ok {
+    color: var(--odw-ok);
+}
+
+.optimizr-dw__tile-value.is-warn {
+    color: var(--odw-warn);
+}
+
+.optimizr-dw__tile-value.is-bad {
+    color: var(--odw-bad);
+}
+
+.optimizr-dw__delta {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--odw-muted);
+}
+
+.optimizr-dw__delta.is-up {
+    color: var(--odw-ok);
+}
+
+.optimizr-dw__delta.is-down {
+    color: var(--odw-bad);
+}
+
+.optimizr-dw__tile-detail {
+    overflow: hidden;
+    color: var(--odw-muted);
+    font-size: 12px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* Actions */
+.optimizr-dw__foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 12px;
+    border-top: 1px solid var(--odw-border-soft);
+    background: #f6f7f7;
+}
+
+@media (max-width: 340px) {
+    .optimizr-dw__tiles {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
