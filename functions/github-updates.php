@@ -10,7 +10,7 @@ if (!defined('ABSPATH')) {
  * WordPress interroge la dernière release (tag vX.Y.Z, archive optimizr-X.Y.Z.zip dont le dossier racine est
  * « optimizr ») et la propose dans Tableau de bord › Mises à jour et Extensions, comme une mise à jour classique
  * (mises à jour automatiques comprises). Aucune licence, aucun compte, aucune donnée du site envoyée : une seule
- * requête anonyme à l'API GitHub, mise en cache 12 heures.
+ * requête anonyme à l'API GitHub, mise en cache 12 heures (relue plus tôt sur les écrans Mises à jour et Extensions).
  *
  * Ce fichier n'existe que dans la version GitHub : bin/build-wporg.sh le retire (.distignore) avec la ligne qui le
  * charge (marquée build:github-only), car WordPress.org interdit les mises à jour venant d'ailleurs. Et dès que
@@ -33,14 +33,18 @@ function haptic_github_updates_enabled()
 /**
  * Dernière release publiée sur GitHub (ni brouillon ni pré-version), avec son archive.
  *
- * @param bool $force Ignorer le cache.
+ * @param bool|int $force true : ignorer le cache ; nombre : âge maximal du cache accepté, en secondes.
  * @return array|null version, package, url, notes, published ; null si aucune release exploitable.
  */
 function haptic_github_latest_release($force = false)
 {
     $cached = get_site_transient(HAPTIC_OPTIMIZR_GITHUB_CACHE);
-    if (!$force && is_array($cached)) {
-        return $cached['release'] ?? null;
+    if (is_array($cached) && $force !== true) {
+        // Cache écrit avant la 7.29.1 : pas d'heure de lecture, il est tenu pour ancien
+        $age = time() - (int) ($cached['time'] ?? 0);
+        if ($force === false || $age < (int) $force) {
+            return $cached['release'] ?? null;
+        }
     }
 
     $response = wp_remote_get('https://api.github.com/repos/' . HAPTIC_OPTIMIZR_GITHUB_REPO . '/releases/latest', [
@@ -54,13 +58,60 @@ function haptic_github_latest_release($force = false)
     $code = wp_remote_retrieve_response_code($response);
     if (!is_wp_error($response) && $code === 200) {
         $release = haptic_github_parse_release(json_decode(wp_remote_retrieve_body($response), true));
+    } elseif ($code !== 404) {
+        // API injoignable ou limitée (60 requêtes par heure et par adresse IP, vite atteintes sur un hébergement
+        // mutualisé où des milliers de sites partagent la même adresse) : lecture de la page publique des releases
+        $release = haptic_github_latest_release_fallback();
     }
 
-    // Échec réseau ou limite de l'API (60 requêtes par heure et par adresse IP) : nouvel essai dans une heure
-    $failed = is_wp_error($response) || ($code !== 200 && $code !== 404);
-    set_site_transient(HAPTIC_OPTIMIZR_GITHUB_CACHE, ['release' => $release], $failed ? HOUR_IN_SECONDS : 12 * HOUR_IN_SECONDS);
+    // Rien d'exploitable (échec réseau, limite de l'API, release publiée dont l'archive n'est pas encore envoyée) :
+    // nouvel essai dans une heure. Une release connue reste 12 heures.
+    set_site_transient(
+        HAPTIC_OPTIMIZR_GITHUB_CACHE,
+        ['release' => $release, 'time' => time()],
+        $release ? 12 * HOUR_IN_SECONDS : HOUR_IN_SECONDS
+    );
 
     return $release;
+}
+
+/** Release gardée en cache, sans jamais interroger GitHub (null si le cache est vide ou expiré). */
+function haptic_github_cached_release()
+{
+    $cached = get_site_transient(HAPTIC_OPTIMIZR_GITHUB_CACHE);
+    return is_array($cached) && is_array($cached['release'] ?? null) ? $cached['release'] : null;
+}
+
+/**
+ * Secours quand l'API GitHub ne répond pas : github.com/…/releases/latest redirige vers la page de la dernière
+ * release (…/releases/tag/vX.Y.Z), sans la limite horaire de l'API. Le numéro vient de cette adresse, l'archive
+ * optimizr-X.Y.Z.zip est vérifiée par une requête HEAD. Les notes de la release ne sont pas lues.
+ *
+ * @return array|null
+ */
+function haptic_github_latest_release_fallback()
+{
+    $base = 'https://github.com/' . HAPTIC_OPTIMIZR_GITHUB_REPO . '/releases/';
+    $args = ['timeout' => 10, 'redirection' => 0, 'user-agent' => 'Optimizr/' . HAPTIC_OPTIMIZR_VERSION];
+
+    $location = (string) wp_remote_retrieve_header(wp_remote_head($base . 'latest', $args), 'location');
+    if (!preg_match('#/releases/tag/(v?(\d+\.\d+\.\d+))$#', $location, $m)) {
+        return null;
+    }
+
+    $package = $base . 'download/' . $m[1] . '/optimizr-' . $m[2] . '.zip';
+    $code = (int) wp_remote_retrieve_response_code(wp_remote_head($package, $args));
+    if ($code < 200 || $code >= 400) {
+        return null;
+    }
+
+    return [
+        'version'   => $m[2],
+        'package'   => $package,
+        'url'       => $base . 'tag/' . $m[1],
+        'notes'     => '',
+        'published' => '',
+    ];
 }
 
 /**
@@ -139,38 +190,83 @@ function haptic_github_update_item(array $release)
     ];
 }
 
-// Vérification des mises à jour par WordPress : la release GitHub est proposée si elle est plus récente
-add_filter('pre_set_site_transient_update_plugins', function ($transient) {
-    if (!is_object($transient) || empty($transient->checked) || !haptic_github_updates_enabled()) {
-        return $transient;
-    }
-
+/**
+ * Inscrit la release dans les données de mise à jour de WordPress (transient update_plugins) : dans « response »
+ * si elle est plus récente que la version installée, dans « no_update » sinon.
+ *
+ * @param object     $transient Données de mise à jour des extensions.
+ * @param array|null $release   Release GitHub.
+ * @return object
+ */
+function haptic_github_apply_release($transient, $release)
+{
     $basename = plugin_basename(HAPTIC_OPTIMIZR_FILE);
-    if (haptic_github_is_on_wporg($transient, $basename)) {
+    if (!$release || haptic_github_is_on_wporg($transient, $basename)) {
         return $transient;
     }
 
-    // Vérification forcée (bouton « Vérifier à nouveau » de Tableau de bord › Mises à jour) : cache ignoré
-    $force = is_admin() && isset($_GET['force-check']); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- simple lecture, comme le fait WordPress sur cet écran
-    $release = haptic_github_latest_release($force);
-    if (!$release) {
-        return $transient;
+    // Version installée : la plus haute entre celle du code chargé et celle que WordPress vient de lire sur le
+    // disque. Juste après une mise à jour, le code en mémoire est encore l'ancien : sans cela, la version tout
+    // juste installée resterait proposée.
+    $installed = HAPTIC_OPTIMIZR_VERSION;
+    $checked = is_array($transient->checked ?? null) ? (string) ($transient->checked[$basename] ?? '') : '';
+    if ($checked !== '' && version_compare($checked, $installed, '>')) {
+        $installed = $checked;
     }
 
     $item = haptic_github_update_item($release);
-    if (version_compare($release['version'], HAPTIC_OPTIMIZR_VERSION, '>')) {
+    if (version_compare($release['version'], $installed, '>')) {
         $transient->response[$basename] = $item;
         unset($transient->no_update[$basename]);
     } else {
         // Dans no_update, l'extension affiche le lien « Activer les mises à jour automatiques »
-        $item->new_version = HAPTIC_OPTIMIZR_VERSION;
+        $item->new_version = $installed;
         $item->package = '';
         $transient->no_update[$basename] = $item;
         unset($transient->response[$basename]);
     }
 
     return $transient;
+}
+
+// Vérification des mises à jour par WordPress : GitHub est interrogé si le cache a expiré
+add_filter('pre_set_site_transient_update_plugins', function ($transient) {
+    if (!is_object($transient) || empty($transient->checked) || !haptic_github_updates_enabled()) {
+        return $transient;
+    }
+    return haptic_github_apply_release($transient, haptic_github_latest_release());
 });
+
+// Lecture des mises à jour par WordPress : la release en cache y est inscrite à chaque fois, sans interroger
+// GitHub. Une release lue après la dernière vérification de WordPress (écrans ci-dessous, console Optimizr)
+// apparaît ainsi tout de suite, sans attendre la vérification suivante.
+add_filter('site_transient_update_plugins', function ($transient) {
+    if (!is_object($transient) || !haptic_github_updates_enabled()) {
+        return $transient;
+    }
+    return haptic_github_apply_release($transient, haptic_github_cached_release());
+});
+
+/*
+ * Écrans Tableau de bord › Mises à jour et Extensions : GitHub est relu sans attendre les 12 heures du cache.
+ * « Vérifier à nouveau » relit toujours ; sinon la lecture date d'au plus 5 minutes sur Mises à jour et d'une heure
+ * sur Extensions. WordPress, lui, ne refait pas sa propre vérification dans la minute qui suit la précédente :
+ * « Vérifier à nouveau », cliqué juste après l'ouverture de l'écran, ne relisait donc rien.
+ */
+function haptic_github_refresh_on_screen()
+{
+    if (!haptic_github_updates_enabled() || !current_user_can('update_plugins')) {
+        return;
+    }
+    if (current_action() === 'load-plugins.php') {
+        haptic_github_latest_release(HOUR_IN_SECONDS);
+        return;
+    }
+    // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- simple lecture, comme le fait WordPress sur cet écran
+    haptic_github_latest_release(!empty($_GET['force-check']) ? true : 5 * MINUTE_IN_SECONDS);
+}
+add_action('load-update-core.php', 'haptic_github_refresh_on_screen', 9);
+add_action('load-plugins.php', 'haptic_github_refresh_on_screen', 9);
 
 // Fenêtre « Voir les détails » : notes de la release GitHub à la place de la fiche WordPress.org
 add_filter('plugins_api', function ($result, $action, $args) {
@@ -286,10 +382,11 @@ add_filter('upgrader_source_selection', function ($source, $remote_source, $upgr
     return $target;
 }, 10, 4);
 
-// Après une mise à jour d'Optimizr, la release en cache est oubliée (le numéro installé a changé)
+// Après une mise à jour d'Optimizr, la release en cache est oubliée (le numéro installé a changé). Priorité 9 :
+// avant la vérification que WordPress relance lui-même à la fin de la mise à jour (priorité 10).
 add_action('upgrader_process_complete', function ($upgrader, $options) {
     $plugins = (array) ($options['plugins'] ?? []);
     if (($options['type'] ?? '') === 'plugin' && in_array(plugin_basename(HAPTIC_OPTIMIZR_FILE), $plugins, true)) {
         delete_site_transient(HAPTIC_OPTIMIZR_GITHUB_CACHE);
     }
-}, 10, 2);
+}, 9, 2);
