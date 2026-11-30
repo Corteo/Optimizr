@@ -4635,6 +4635,145 @@ a.optimizr-track__day-btn:focus {
     background: var(--o-border-soft);
 }
 
+/* Appareils : même liste que les pages, avec un nom en texte courant */
+
+.optimizr-track__name {
+    overflow: hidden;
+    color: var(--o-text);
+    font-size: 13px;
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.optimizr-track__name:hover,
+.optimizr-track__name:focus,
+.optimizr-track__name[aria-current] {
+    color: var(--o-accent);
+}
+
+.optimizr-track__name[aria-current] {
+    font-weight: 600;
+}
+
+.optimizr-track__name:focus {
+    outline: none;
+    box-shadow: none;
+}
+
+.optimizr-track__name:focus-visible {
+    border-radius: 3px;
+    outline: 2px solid var(--o-accent);
+    outline-offset: 2px;
+}
+
+/* Heures : 24 barres, puis le tableau jour × créneau de trois heures */
+
+.optimizr-track__hours {
+    display: grid;
+    grid-template-columns: repeat(24, minmax(0, 1fr));
+    gap: 2px;
+    height: 64px;
+    border-bottom: 1px solid var(--o-border);
+}
+
+.optimizr-track__hour {
+    display: flex;
+    align-items: flex-end;
+    height: 100%;
+}
+
+.optimizr-track__hour .optimizr-track__fill {
+    border-radius: 2px 2px 0 0;
+}
+
+.optimizr-track__hour .optimizr-track__fill > span:only-child:not([style]) {
+    flex-grow: 1;
+    background: var(--o-accent);
+}
+
+.optimizr-track__hours-axis {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin-top: 4px;
+    color: var(--o-muted);
+    font-size: 11px;
+}
+
+.optimizr .optimizr-track__day-label--hours {
+    margin-top: 22px;
+}
+
+.optimizr-track__day .optimizr-track__hours {
+    height: 48px;
+}
+
+.optimizr-track__heat {
+    width: 100%;
+    margin: 0;
+    border-collapse: separate;
+    border-spacing: 2px;
+    table-layout: fixed;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+
+.optimizr-track__heat th {
+    padding: 0 0 2px;
+    color: var(--o-muted);
+    font-weight: 400;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.optimizr-track__heat thead td,
+.optimizr-track__heat tbody th {
+    width: 30px;
+    padding: 0 4px 0 0;
+    text-align: left;
+}
+
+.optimizr-track__heat tbody td {
+    height: 22px;
+    padding: 0;
+    border-radius: 3px;
+    background: var(--o-border-soft);
+    color: var(--o-text);
+    text-align: center;
+}
+
+.optimizr-track__heat tbody td.is-hot {
+    color: #fff;
+    font-weight: 600;
+}
+
+/* Ce qui est utilisé : élément, et son action en plus discret */
+
+.optimizr-track__elements a small,
+.optimizr-track__element small {
+    margin-left: 6px;
+    color: var(--o-muted);
+    font-size: 12px;
+}
+
+.optimizr-track__element {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.optimizr-track__element i {
+    margin-right: 6px;
+}
+
+.optimizr .optimizr-track__elements + .optimizr-track__note {
+    margin: 0;
+}
+
+.optimizr-card__body > .optimizr-track__heat + .optimizr-track__weeknote {
+    margin-top: 0;
+}
+
 /* Points à vérifier */
 
 .optimizr-track__alert {

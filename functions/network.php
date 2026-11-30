@@ -106,7 +106,7 @@ function haptic_network_copy_excluded()
         'haptic_gsc_credentials', 'haptic_gsc_property', 'haptic_gsc_cache', 'haptic_gsc_gen', 'haptic_ga4_property', 'haptic_ga4_gen',
         'haptic_mcp_oauth', 'haptic_mcp_oauth_clients', 'haptic_mcp_oauth_grants',
         // États internes, déclarés par des modules qui peuvent ne pas être chargés sur le site principal
-        'haptic_tracking_db', 'haptic_tracking_since', 'haptic_cache_state', 'haptic_cache_last_purge', 'haptic_cache_preload_queue',
+        'haptic_tracking_db', 'haptic_tracking_since', 'haptic_tracking_detail_since', 'haptic_cache_state', 'haptic_cache_last_purge', 'haptic_cache_preload_queue',
         'haptic_cache_cf_status', 'haptic_cpts_rewrite',
     ]);
 }

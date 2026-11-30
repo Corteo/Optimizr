@@ -13,6 +13,12 @@ if (!defined('ABSPATH')) {
  * donnée du visiteur. Le montant des commandes WooCommerce y est additionné. Les lignes de plus de 400 jours sont
  * effacées chaque jour (WP-Cron).
  *
+ * Depuis la 7.29.0 (table en version 2), chaque compte porte aussi le type d'appareil (mobile, tablette,
+ * ordinateur), l'heure de la journée et l'élément du site qui a servi (numéro appelé, fichier téléchargé, formulaire
+ * envoyé, texte du bouton) : trois informations sur le site et le moment, aucune sur le visiteur, et rien n'est écrit
+ * dans son navigateur. Elles n'existent que pour les conversions comptées depuis la mise à jour de la table
+ * (option haptic_tracking_detail_since).
+ *
  * L'onglet affiche la synthèse de la période (7, 30 ou 90 jours), la part des conversions que Google Analytics ne
  * voit pas (visiteurs qui ont refusé les cookies), les conversions par action, les points à vérifier (formulaire
  * qui ne reçoit plus rien, action jamais vue, paniers abandonnés), les pages qui convertissent et la boutique.
@@ -23,9 +29,10 @@ if (!defined('ABSPATH')) {
  * pour filtrer l'onglet. La vue tient dans l'adresse (paramètres day, family, act et path, voir
  * haptic_tracking_current_view()) : elle marche sans JavaScript, se partage et suit le bouton « Précédent ».
  * js/optimizr-tracking.js affiche l'infobulle et remplace le contenu de l'onglet sans recharger la page.
+ * Le filtre « device » (appareil) s'y ajoute, avec les cartes « Appareils », « Heures » et « Ce qui est utilisé ».
  */
 
-const HAPTIC_TRACKING_DB_VERSION = '1';
+const HAPTIC_TRACKING_DB_VERSION = '2';
 const HAPTIC_TRACKING_RETENTION_DAYS = 400;
 
 function haptic_tracking_table()
@@ -34,40 +41,108 @@ function haptic_tracking_table()
     return $wpdb->prefix . 'optimizr_conversions';
 }
 
+/** La table existe-t-elle, dans sa version courante ou dans la précédente (comptes sans appareil ni heure) ? */
+function haptic_tracking_ready()
+{
+    return in_array(get_option('haptic_tracking_db'), ['1', HAPTIC_TRACKING_DB_VERSION], true);
+}
+
+/** La table porte-t-elle l'appareil, l'heure et l'élément (version 2) ? */
+function haptic_tracking_has_detail()
+{
+    return get_option('haptic_tracking_db') === HAPTIC_TRACKING_DB_VERSION;
+}
+
 /* ---------- Table ---------- */
 
 add_action('admin_init', 'haptic_tracking_install');
 
+/**
+ * Crée la table, ou la passe de la version 1 à la version 2 : colonnes device (0 inconnu, 1 mobile, 2 tablette,
+ * 3 ordinateur), hour (heure du site, -1 inconnue), element (libellé de l'élément utilisé) et element_key (crc32 de
+ * ce libellé, pour la clé primaire). Les comptes déjà enregistrés sont gardés, avec ces valeurs « inconnu ».
+ *
+ * La version n'est notée qu'une fois la nouvelle clé primaire en place. Si la mise à jour échoue, la table reste en
+ * version 1, les conversions continuent d'être comptées sans ce détail (haptic_tracking_record()) et un nouvel essai
+ * a lieu une heure plus tard.
+ */
 function haptic_tracking_install()
 {
-    if (get_option('haptic_tracking_db') === HAPTIC_TRACKING_DB_VERSION) {
+    if (haptic_tracking_has_detail() || get_transient('haptic_tracking_upgrade_wait')) {
         return;
     }
     global $wpdb;
-    require_once ABSPATH . 'wp-admin/includes/upgrade.php';
     $table = haptic_tracking_table();
-    $charset = $wpdb->get_charset_collate();
-    dbDelta("CREATE TABLE {$table} (
-        day date NOT NULL,
-        action varchar(32) NOT NULL,
-        page varchar(190) NOT NULL DEFAULT '',
-        consent tinyint(1) NOT NULL DEFAULT 2,
-        hits int(10) unsigned NOT NULL DEFAULT 0,
-        value decimal(14,2) NOT NULL DEFAULT 0,
-        PRIMARY KEY  (day,action,page,consent),
-        KEY day_action (day,action)
-    ) {$charset};");
+    // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- création et mise à jour de la table propre au plugin
+    $exists = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table))) === $table;
+    if (!$exists) {
+        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+        $charset = $wpdb->get_charset_collate();
+        dbDelta("CREATE TABLE {$table} (
+            day date NOT NULL,
+            action varchar(32) NOT NULL,
+            page varchar(190) NOT NULL DEFAULT '',
+            consent tinyint(1) NOT NULL DEFAULT 2,
+            device tinyint(1) NOT NULL DEFAULT 0,
+            hour tinyint(2) NOT NULL DEFAULT -1,
+            element varchar(100) NOT NULL DEFAULT '',
+            element_key int(10) unsigned NOT NULL DEFAULT 0,
+            hits int(10) unsigned NOT NULL DEFAULT 0,
+            value decimal(14,2) NOT NULL DEFAULT 0,
+            PRIMARY KEY  (day,action,page,consent,device,hour,element_key),
+            KEY day_action (day,action)
+        ) {$charset};");
+    } elseif (!in_array('element_key', (array) $wpdb->get_col($wpdb->prepare('SHOW COLUMNS FROM %i', $table)), true)) {
+        // Version 1 : les colonnes et la clé primaire changent en une seule opération, que dbDelta() ne sait pas faire
+        $wpdb->query($wpdb->prepare(
+            "ALTER TABLE %i
+             ADD COLUMN device tinyint(1) NOT NULL DEFAULT 0 AFTER consent,
+             ADD COLUMN hour tinyint(2) NOT NULL DEFAULT -1 AFTER device,
+             ADD COLUMN element varchar(100) NOT NULL DEFAULT '' AFTER hour,
+             ADD COLUMN element_key int(10) unsigned NOT NULL DEFAULT 0 AFTER element,
+             DROP PRIMARY KEY,
+             ADD PRIMARY KEY (day,action,page,consent,device,hour,element_key)",
+            $table
+        ));
+    }
+    // 5e colonne de SHOW INDEX : Column_name
+    $key = (array) $wpdb->get_col($wpdb->prepare('SHOW INDEX FROM %i WHERE Key_name = %s', $table, 'PRIMARY'), 4);
+    // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange
+    if (!in_array('element_key', $key, true)) {
+        set_transient('haptic_tracking_upgrade_wait', 1, HOUR_IN_SECONDS);
+        return;
+    }
     update_option('haptic_tracking_db', HAPTIC_TRACKING_DB_VERSION);
     if (!get_option('haptic_tracking_since')) {
         update_option('haptic_tracking_since', current_time('Y-m-d'), false);
     }
+    if (!get_option('haptic_tracking_detail_since')) {
+        update_option('haptic_tracking_detail_since', current_time('Y-m-d'), false);
+    }
 }
 
 add_filter('haptic_settings_internal_options', function ($options) {
-    return array_merge($options, ['haptic_tracking_db', 'haptic_tracking_since']);
+    return array_merge($options, ['haptic_tracking_db', 'haptic_tracking_since', 'haptic_tracking_detail_since']);
 });
 
 /* ---------- Enregistrement ---------- */
+
+/** Types d'appareil : clé (filtre de l'onglet) => [code enregistré, libellé]. */
+function haptic_tracking_devices()
+{
+    return [
+        'mobile'  => [1, __('Mobile', 'optimizr')],
+        'tablet'  => [2, __('Tablet', 'optimizr')],
+        'desktop' => [3, __('Computer', 'optimizr')],
+    ];
+}
+
+/** Libellé d'élément reçu du navigateur : texte simple, 100 caractères au plus. */
+function haptic_tracking_clean_element($raw)
+{
+    $element = trim(sanitize_text_field((string) $raw));
+    return function_exists('mb_substr') ? mb_substr($element, 0, 100) : substr($element, 0, 100);
+}
 
 /**
  * Compte une conversion.
@@ -76,22 +151,44 @@ add_filter('haptic_settings_internal_options', function ($options) {
  * @param string     $page    chemin de la page (sans domaine ni paramètres)
  * @param int        $consent 1 : mesure d'audience acceptée ; 0 : refusée ou pas encore choisie ; 2 : aucun outil de mesure
  * @param float      $value   montant (commande WooCommerce)
+ * @param array      $detail  'device' (0 à 3, voir haptic_tracking_devices()) et 'element' (libellé de l'élément utilisé)
  */
-function haptic_tracking_record($action, $page, $consent, $value = 0.0)
+function haptic_tracking_record($action, $page, $consent, $value = 0.0, array $detail = [])
 {
     global $wpdb;
-    if (get_option('haptic_tracking_db') !== HAPTIC_TRACKING_DB_VERSION) {
+    if (!haptic_tracking_has_detail()) {
         haptic_tracking_install();
     }
+    if (!haptic_tracking_has_detail()) {
+        // Table restée en version 1 (mise à jour impossible pour l'instant) : le compte, sans le détail
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- compteur propre au plugin, incrémenté en une requête
+        $wpdb->query($wpdb->prepare(
+            'INSERT INTO %i (day, action, page, consent, hits, value) VALUES (%s, %s, %s, %d, 1, %f)
+             ON DUPLICATE KEY UPDATE hits = hits + 1, value = value + VALUES(value)',
+            haptic_tracking_table(),
+            current_time('Y-m-d'),
+            $action,
+            $page,
+            $consent,
+            $value
+        ));
+        return;
+    }
+    $device = (int) ($detail['device'] ?? 0);
+    $element = haptic_tracking_clean_element($detail['element'] ?? '');
     // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- compteur propre au plugin, incrémenté en une requête
     $wpdb->query($wpdb->prepare(
-        'INSERT INTO %i (day, action, page, consent, hits, value) VALUES (%s, %s, %s, %d, 1, %f)
+        'INSERT INTO %i (day, action, page, consent, device, hour, element, element_key, hits, value) VALUES (%s, %s, %s, %d, %d, %d, %s, %d, 1, %f)
          ON DUPLICATE KEY UPDATE hits = hits + 1, value = value + VALUES(value)',
         haptic_tracking_table(),
         current_time('Y-m-d'),
         $action,
         $page,
         $consent,
+        $device >= 1 && $device <= 3 ? $device : 0,
+        (int) current_time('G'),
+        $element,
+        $element === '' ? 0 : crc32($element),
         $value
     ));
 }
@@ -132,7 +229,7 @@ add_action('init', function () {
 
 add_action('haptic_tracking_cleanup', function () {
     global $wpdb;
-    if (get_option('haptic_tracking_db') !== HAPTIC_TRACKING_DB_VERSION) {
+    if (!haptic_tracking_ready()) {
         return;
     }
     // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- effacement des comptes trop anciens, table propre au plugin
@@ -173,36 +270,40 @@ function haptic_tracking_is_step($action)
     return in_array($action, ['add_to_cart', 'begin_checkout'], true);
 }
 
+/** Code d'appareil du filtre de la vue (0 : tous les appareils). */
+function haptic_tracking_device_code(array $view)
+{
+    return haptic_tracking_devices()[$view['device'] ?? ''][0] ?? 0;
+}
+
 /**
- * Comptes par jour et par action entre deux dates (incluses), sur tout le site ou sur une seule page.
+ * Comptes par jour et par action entre deux dates (incluses), sur tout le site, sur une seule page ou pour un seul
+ * type d'appareil.
  *
- * @param string $page chemin d'une page (filtre de l'onglet), ou chaîne vide pour toutes les pages
+ * @param string $page   chemin d'une page (filtre de l'onglet), ou chaîne vide pour toutes les pages
+ * @param int    $device code d'appareil (filtre de l'onglet), ou 0 pour tous
  * @return array<string, array<string, array{hits:int, seen:int, hidden:int, value:float}>> [action][jour]
  */
-function haptic_tracking_daily($start, $end, $page = '')
+function haptic_tracking_daily($start, $end, $page = '', $device = 0)
 {
     global $wpdb;
-    if (get_option('haptic_tracking_db') !== HAPTIC_TRACKING_DB_VERSION) {
+    if (!haptic_tracking_has_detail()) {
         return [];
     }
-    if ($page !== '') {
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- lecture de la table propre au plugin, à l'affichage de l'onglet
-        $rows = $wpdb->get_results($wpdb->prepare(
-            'SELECT day, action, consent, SUM(hits) AS hits, SUM(value) AS value FROM %i WHERE day BETWEEN %s AND %s AND page = %s GROUP BY day, action, consent',
-            haptic_tracking_table(),
-            $start,
-            $end,
-            $page
-        ), ARRAY_A);
-    } else {
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- lecture de la table propre au plugin, à l'affichage de l'onglet
-        $rows = $wpdb->get_results($wpdb->prepare(
-            'SELECT day, action, consent, SUM(hits) AS hits, SUM(value) AS value FROM %i WHERE day BETWEEN %s AND %s GROUP BY day, action, consent',
-            haptic_tracking_table(),
-            $start,
-            $end
-        ), ARRAY_A);
-    }
+    // Un filtre vide (%s = '', %d = 0) laisse passer toutes les lignes : une seule requête pour toutes les vues
+    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- lecture de la table propre au plugin, à l'affichage de l'onglet
+    $rows = $wpdb->get_results($wpdb->prepare(
+        "SELECT day, action, consent, SUM(hits) AS hits, SUM(value) AS value FROM %i
+         WHERE day BETWEEN %s AND %s AND (%s = '' OR page = %s) AND (%d = 0 OR device = %d)
+         GROUP BY day, action, consent",
+        haptic_tracking_table(),
+        $start,
+        $end,
+        $page,
+        $page,
+        $device,
+        $device
+    ), ARRAY_A);
     $data = [];
     foreach ((array) $rows as $row) {
         $cell = &$data[$row['action']][$row['day']];
@@ -222,21 +323,24 @@ function haptic_tracking_daily($start, $end, $page = '')
 /**
  * Comptes de chaque page entre deux dates, pour les actions de la vue, de la page qui convertit le plus à celle qui
  * convertit le moins : [page => ['groups' => [famille => nombre], 'total' => int, 'seen' => int, 'hidden' => int]].
- * Sans filtre, les étapes d'achat ne comptent pas. Le filtre de famille ou d'action de $view s'applique ; celui de
- * page non (la liste sert à le choisir).
+ * Sans filtre, les étapes d'achat ne comptent pas. Les filtres de famille, d'action et d'appareil de $view
+ * s'appliquent ; celui de page non (la liste sert à le choisir).
  */
 function haptic_tracking_page_rows($start, $end, array $view = [])
 {
     global $wpdb;
-    if (get_option('haptic_tracking_db') !== HAPTIC_TRACKING_DB_VERSION) {
+    if (!haptic_tracking_has_detail()) {
         return [];
     }
+    $device = haptic_tracking_device_code($view);
     // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- lecture de la table propre au plugin, à l'affichage de l'onglet
     $rows = $wpdb->get_results($wpdb->prepare(
-        'SELECT page, action, consent, SUM(hits) AS hits FROM %i WHERE day BETWEEN %s AND %s GROUP BY page, action, consent',
+        'SELECT page, action, consent, SUM(hits) AS hits FROM %i WHERE day BETWEEN %s AND %s AND (%d = 0 OR device = %d) GROUP BY page, action, consent',
         haptic_tracking_table(),
         $start,
-        $end
+        $end,
+        $device,
+        $device
     ), ARRAY_A);
     $pages = [];
     foreach ((array) $rows as $row) {
@@ -298,17 +402,18 @@ function haptic_tracking_current_days()
 
 /**
  * Vue demandée dans l'adresse de l'onglet, vérifiée : 'family' (famille d'actions), 'act' (une action, qui prend le
- * pas sur la famille), 'path' (page) et 'day' (premier jour de la barre ouverte ; l'affichage vérifie qu'il
- * correspond à une barre de la période).
+ * pas sur la famille), 'path' (page), 'device' (type d'appareil, clé de haptic_tracking_devices()) et 'day' (premier
+ * jour de la barre ouverte ; l'affichage vérifie qu'il correspond à une barre de la période).
  */
 function haptic_tracking_current_view()
 {
-    $view = ['family' => '', 'act' => '', 'path' => '', 'day' => ''];
+    $view = ['family' => '', 'act' => '', 'path' => '', 'device' => '', 'day' => ''];
     // phpcs:disable WordPress.Security.NonceVerification.Recommended -- vue affichée, lecture seule
     $act = isset($_GET['act']) ? sanitize_key(wp_unslash($_GET['act'])) : '';
     $family = isset($_GET['family']) ? sanitize_key(wp_unslash($_GET['family'])) : '';
     $path = isset($_GET['path']) ? sanitize_text_field(wp_unslash($_GET['path'])) : '';
     $day = isset($_GET['day']) ? sanitize_text_field(wp_unslash($_GET['day'])) : '';
+    $device = isset($_GET['device']) ? sanitize_key(wp_unslash($_GET['device'])) : '';
     // phpcs:enable WordPress.Security.NonceVerification.Recommended
     if ($act !== '' && isset(haptic_conversion_actions()[$act])) {
         $view['act'] = $act;
@@ -317,6 +422,9 @@ function haptic_tracking_current_view()
     }
     if ($path !== '' && $path[0] === '/') {
         $view['path'] = function_exists('mb_substr') ? mb_substr($path, 0, 190) : substr($path, 0, 190);
+    }
+    if (isset(haptic_tracking_devices()[$device])) {
+        $view['device'] = $device;
     }
     if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $day)) {
         $view['day'] = $day;
@@ -396,34 +504,47 @@ function haptic_tracking_bars(array $report)
 }
 
 /**
- * Détail d'une barre du graphique, lu à son ouverture : nombre par action (filtre de page appliqué) et par page
- * (tous les filtres appliqués), du plus grand au plus petit.
+ * Détail d'une barre du graphique, lu à son ouverture : nombre par action (filtres de page et d'appareil appliqués),
+ * et, tous les filtres appliqués, par page, par heure (0 à 23) et par élément utilisé, du plus grand au plus petit.
  *
- * @return array{actions: array<string, int>, pages: array<string, int>}
+ * @return array{actions: array<string, int>, pages: array<string, int>, hours: array<int, int>, elements: array<int, array{action:string, element:string, hits:int}>}
  */
 function haptic_tracking_bar_detail(array $bar, array $report)
 {
     global $wpdb;
-    $detail = ['actions' => [], 'pages' => []];
-    if (get_option('haptic_tracking_db') !== HAPTIC_TRACKING_DB_VERSION) {
+    $detail = ['actions' => [], 'pages' => [], 'hours' => [], 'elements' => []];
+    if (!haptic_tracking_has_detail()) {
         return $detail;
     }
+    $device = haptic_tracking_device_code($report['view']);
     // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- lecture de la table propre au plugin, à l'affichage de l'onglet
     $rows = $wpdb->get_results($wpdb->prepare(
-        'SELECT action, page, SUM(hits) AS hits FROM %i WHERE day BETWEEN %s AND %s GROUP BY action, page',
+        'SELECT action, page, hour, element, SUM(hits) AS hits FROM %i WHERE day BETWEEN %s AND %s AND (%d = 0 OR device = %d) GROUP BY action, page, hour, element',
         haptic_tracking_table(),
         $bar['days'][0],
-        end($bar['days'])
+        end($bar['days']),
+        $device,
+        $device
     ), ARRAY_A);
     $path = $report['view']['path'];
+    $elements = [];
     foreach ((array) $rows as $row) {
         $action = $row['action'];
         if (!isset($report['rows'][$action]) || ($path !== '' && $row['page'] !== $path)) {
             continue;
         }
-        $detail['actions'][$action] = ($detail['actions'][$action] ?? 0) + (int) $row['hits'];
-        if ($report['rows'][$action]['match']) {
-            $detail['pages'][$row['page']] = ($detail['pages'][$row['page']] ?? 0) + (int) $row['hits'];
+        $hits = (int) $row['hits'];
+        $detail['actions'][$action] = ($detail['actions'][$action] ?? 0) + $hits;
+        if (!$report['rows'][$action]['match']) {
+            continue;
+        }
+        $detail['pages'][$row['page']] = ($detail['pages'][$row['page']] ?? 0) + $hits;
+        if ((int) $row['hour'] >= 0) {
+            $detail['hours'][(int) $row['hour']] = ($detail['hours'][(int) $row['hour']] ?? 0) + $hits;
+        }
+        if ($row['element'] !== '') {
+            $key = $action . "\n" . $row['element'];
+            $elements[$key] = ($elements[$key] ?? 0) + $hits;
         }
     }
     // Les actions qui comptent dans le total d'abord, puis les autres (étapes d'achat, hors filtre)
@@ -431,7 +552,131 @@ function haptic_tracking_bar_detail(array $bar, array $report)
         return [$report['rows'][$b]['match'], $detail['actions'][$b]] <=> [$report['rows'][$a]['match'], $detail['actions'][$a]];
     });
     arsort($detail['pages']);
+    arsort($elements);
+    foreach ($elements as $key => $hits) {
+        list($action, $element) = explode("\n", $key, 2);
+        $detail['elements'][] = ['action' => $action, 'element' => $element, 'hits' => $hits];
+    }
     return $detail;
+}
+
+/**
+ * Croisements de la période qui demandent l'appareil, l'heure ou l'élément (table en version 2), pour les cartes
+ * « Appareils », « Heures » et « Ce qui est utilisé ». Les filtres de la vue s'appliquent, sauf celui d'appareil pour
+ * la liste des appareils, qui sert à le choisir.
+ *
+ * - 'devices'  : [clé d'appareil => ['total' => int, 'groups' => [famille => int]]], dans l'ordre de haptic_tracking_devices() ;
+ * - 'hours'    : [heure (0 à 23) => ['total' => int, 'groups' => [famille => int]]] ;
+ * - 'slots'    : [jour de la semaine (0 : dimanche) => [créneau de 3 heures (0 à 7) => int]] ;
+ * - 'timed'    : nombre de conversions dont l'heure est connue ;
+ * - 'elements' : [['action' => string, 'element' => string, 'hits' => int]], du plus utilisé au moins utilisé ;
+ * - 'since'    : premier jour où ce détail a été noté.
+ *
+ * @return array
+ */
+function haptic_tracking_details(array $report)
+{
+    global $wpdb;
+    $view = $report['view'];
+    $details = [
+        'devices' => [], 'hours' => [], 'slots' => array_fill(0, 7, array_fill(0, 8, 0)), 'timed' => 0, 'elements' => [],
+        'since' => (string) get_option('haptic_tracking_detail_since', ''),
+    ];
+    foreach (haptic_tracking_devices() as $key => $device) {
+        $details['devices'][$key] = ['total' => 0, 'groups' => []];
+    }
+    for ($hour = 0; $hour < 24; $hour++) {
+        $details['hours'][$hour] = ['total' => 0, 'groups' => []];
+    }
+    if (!haptic_tracking_has_detail()) {
+        return $details;
+    }
+    $table = haptic_tracking_table();
+    $start = $report['current'][0];
+    $end = end($report['current']);
+    $path = $view['path'];
+    $device = haptic_tracking_device_code($view);
+    $codes = array_flip(array_column(haptic_tracking_devices(), 0));
+    $keys = array_keys(haptic_tracking_devices());
+
+    // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- lectures de la table propre au plugin, à l'affichage de l'onglet
+    $rows = $wpdb->get_results($wpdb->prepare(
+        "SELECT action, device, SUM(hits) AS hits FROM %i
+         WHERE day BETWEEN %s AND %s AND device > 0 AND (%s = '' OR page = %s) GROUP BY action, device",
+        $table,
+        $start,
+        $end,
+        $path,
+        $path
+    ), ARRAY_A);
+    foreach ((array) $rows as $row) {
+        if (!isset($codes[(int) $row['device']]) || !isset($report['rows'][$row['action']]) || !$report['rows'][$row['action']]['match']) {
+            continue;
+        }
+        $group = $report['rows'][$row['action']]['group'];
+        $item = &$details['devices'][$keys[$codes[(int) $row['device']]]];
+        $item['total'] += (int) $row['hits'];
+        $item['groups'][$group] = ($item['groups'][$group] ?? 0) + (int) $row['hits'];
+        unset($item);
+    }
+
+    $rows = $wpdb->get_results($wpdb->prepare(
+        "SELECT day, hour, action, SUM(hits) AS hits FROM %i
+         WHERE day BETWEEN %s AND %s AND hour >= 0 AND (%s = '' OR page = %s) AND (%d = 0 OR device = %d) GROUP BY day, hour, action",
+        $table,
+        $start,
+        $end,
+        $path,
+        $path,
+        $device,
+        $device
+    ), ARRAY_A);
+    foreach ((array) $rows as $row) {
+        $hour = (int) $row['hour'];
+        if ($hour > 23 || !isset($report['rows'][$row['action']]) || !$report['rows'][$row['action']]['match']) {
+            continue;
+        }
+        $hits = (int) $row['hits'];
+        $group = $report['rows'][$row['action']]['group'];
+        $details['hours'][$hour]['total'] += $hits;
+        $details['hours'][$hour]['groups'][$group] = ($details['hours'][$hour]['groups'][$group] ?? 0) + $hits;
+        $details['slots'][(int) gmdate('w', strtotime($row['day']))][intdiv($hour, 3)] += $hits;
+        $details['timed'] += $hits;
+    }
+
+    $rows = $wpdb->get_results($wpdb->prepare(
+        "SELECT action, element, SUM(hits) AS hits FROM %i
+         WHERE day BETWEEN %s AND %s AND element <> '' AND (%s = '' OR page = %s) AND (%d = 0 OR device = %d) GROUP BY action, element ORDER BY hits DESC",
+        $table,
+        $start,
+        $end,
+        $path,
+        $path,
+        $device,
+        $device
+    ), ARRAY_A);
+    // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+    foreach ((array) $rows as $row) {
+        if (isset($report['rows'][$row['action']]) && $report['rows'][$row['action']]['match']) {
+            $details['elements'][] = ['action' => $row['action'], 'element' => $row['element'], 'hits' => (int) $row['hits']];
+        }
+    }
+    return $details;
+}
+
+/**
+ * Libellé d'un élément pour l'affichage. Un formulaire Contact Form 7 ou WPForms est noté « Extension #identifiant » :
+ * son titre le remplace quand il existe encore.
+ */
+function haptic_tracking_element_label($action, $element)
+{
+    if (in_array($action, ['form', 'newsletter'], true) && preg_match('/^(Contact Form 7|WPForms) #(\d+)$/', $element, $match)) {
+        $post = get_post((int) $match[2]);
+        if ($post && in_array($post->post_type, ['wpcf7_contact_form', 'wpforms'], true) && $post->post_title !== '') {
+            return $post->post_title;
+        }
+    }
+    return $element;
 }
 
 /**
@@ -447,7 +692,7 @@ function haptic_tracking_weekdays(array $report)
         $days[($start + $i) % 7] = ['average' => 0.0, 'total' => 0, 'count' => 0, 'groups' => []];
     }
     // Les jours d'avant le début du comptage ne sont pas des jours à zéro : ils fausseraient la moyenne
-    $since = (string) get_option('haptic_tracking_since', '');
+    $since = $report['since'];
     foreach ($report['current'] as $day) {
         if ($day < $since) {
             continue;
@@ -548,33 +793,35 @@ function haptic_tracking_sum(array $by_day, array $days, $field = 'hits')
 /**
  * Données de l'onglet pour une période.
  *
- * Avec des filtres ($view, voir haptic_tracking_current_view()) : le filtre de page limite toutes les lectures à
- * cette page ; celui de famille ou d'action limite le total, l'évolution et la part sans consentement (lignes dont
+ * Avec des filtres ($view, voir haptic_tracking_current_view()) : les filtres de page et d'appareil limitent toutes
+ * les lectures à cette page et à cet appareil ; celui de famille ou d'action limite le total, l'évolution et la part sans consentement (lignes dont
  * 'match' est vrai), pas le compte de chaque action ni de chaque famille, qui servent à le choisir. Les points à
  * vérifier ne se calculent que sans filtre : 'alerts' est alors vide.
  *
  * 'page_stats' donne pour chaque page son total, les conversions vues ou non par Google et le total de la période
- * précédente ('previous', null sans point de comparaison).
+ * précédente ('previous', null sans point de comparaison). 'since' est le premier jour compté pour la vue : le début
+ * du comptage, ou, avec un filtre d'appareil, le jour où l'appareil a commencé à être noté.
  *
  * @return array
  */
 function haptic_tracking_report($days, array $view = [])
 {
-    $view = array_merge(['family' => '', 'act' => '', 'path' => '', 'day' => ''], $view);
-    $filtered = $view['family'] !== '' || $view['act'] !== '' || $view['path'] !== '';
+    $view = array_merge(['family' => '', 'act' => '', 'path' => '', 'device' => '', 'day' => ''], $view);
+    $filtered = $view['family'] !== '' || $view['act'] !== '' || $view['path'] !== '' || $view['device'] !== '';
     $current = haptic_tracking_day_list($days);
     $previous = haptic_tracking_day_list($days, $days);
     // Assez d'historique pour repérer une action qui s'est arrêtée (28 jours avant son dernier compte)
     $history = haptic_tracking_day_list(max($days * 2, 60));
-    $data = haptic_tracking_daily($history[0], end($current), $view['path']);
+    $data = haptic_tracking_daily($history[0], end($current), $view['path'], haptic_tracking_device_code($view));
 
     // Pas de comparaison avec une période où Optimizr ne comptait pas encore (évolution trompeuse)
-    $comparable = (string) get_option('haptic_tracking_since', '') !== '' && get_option('haptic_tracking_since') <= $previous[0];
+    $since = (string) get_option($view['device'] !== '' ? 'haptic_tracking_detail_since' : 'haptic_tracking_since', '');
+    $comparable = $since !== '' && $since <= $previous[0];
 
     $settings = haptic_conversions_settings();
     $actions = haptic_conversion_actions();
     $report = [
-        'days' => $days, 'current' => $current, 'data' => $data, 'view' => $view, 'filtered' => $filtered,
+        'days' => $days, 'current' => $current, 'data' => $data, 'view' => $view, 'filtered' => $filtered, 'since' => $since,
         'total' => 0, 'previous' => 0, 'groups' => array_fill_keys(array_keys(haptic_tracking_groups()), 0),
         'seen' => 0, 'hidden' => 0, 'revenue' => 0.0, 'orders' => 0, 'rows' => [],
     ];
@@ -636,6 +883,11 @@ function haptic_tracking_alerts(array $report, array $history)
     $alerts = [];
     $today = end($history);
     $since = (string) get_option('haptic_tracking_since', $today);
+
+    if (get_option('haptic_tracking_db') === '1') {
+        // Rien n'est lu tant que la table n'est pas à jour : les autres points seraient de fausses alertes
+        return [['bad', __('The counting table could not be updated', 'optimizr'), __('Conversions are still counted, but this tab cannot display them yet. Optimizr tries again every hour. If this message stays, ask your host to check that the database user may alter tables.', 'optimizr'), '']];
+    }
 
     if (!get_option('haptic_option_enable_tarteaucitron')) {
         $alerts[] = ['bad', __('The consent banner is off', 'optimizr'), __('No conversion is detected or counted while it is off.', 'optimizr'), haptic_admin_tab_url('cookies')];
@@ -794,6 +1046,8 @@ function haptic_render_tracking_tab()
     $groups = haptic_tracking_groups();
     $woo = class_exists('WooCommerce');
     $measured = haptic_cookie_service_id('google_analytics') !== '' || haptic_cookie_service_id('google_tags') !== '';
+    // Appareils, heures et éléments utilisés sur la période
+    $details = haptic_tracking_details($report);
     ?>
     <div class="optimizr-track">
         <div class="optimizr-track__head">
@@ -822,6 +1076,7 @@ function haptic_render_tracking_tab()
             <div class="optimizr-track__col">
                 <?php haptic_render_tracking_actions($report, $groups); ?>
                 <?php haptic_render_tracking_pages($report, $groups); ?>
+                <?php haptic_render_tracking_elements($report, $details, $groups); ?>
                 <?php
                 // Optimizr Pro : sources de visiteurs (Google Analytics 4)
                 do_action('haptic_tracking_main', $days, $base);
@@ -843,6 +1098,8 @@ function haptic_render_tracking_tab()
             <div class="optimizr-track__col">
                 <?php haptic_render_tracking_alerts($base); ?>
                 <?php haptic_render_tracking_weekdays($report, $groups); ?>
+                <?php haptic_render_tracking_hours($report, $details, $groups); ?>
+                <?php haptic_render_tracking_devices($report, $details, $groups); ?>
                 <?php haptic_render_tracking_hidden($report, $groups, $measured); ?>
                 <?php if ($woo && !empty($base['rows']['purchase'])) {
                     haptic_render_tracking_shop($base);
@@ -872,6 +1129,9 @@ function haptic_render_tracking_filters(array $report, array $groups)
     if ($view['path'] !== '') {
         $chips['path'] = [$view['path'], ''];
     }
+    if ($view['device'] !== '') {
+        $chips['device'] = [haptic_tracking_devices()[$view['device']][1], ''];
+    }
     ?>
     <div class="optimizr-track__filters">
         <span class="optimizr-track__filters-label"><?php esc_html_e('Filtered on', 'optimizr'); ?></span>
@@ -886,7 +1146,7 @@ function haptic_render_tracking_filters(array $report, array $groups)
             </a>
         <?php endforeach; ?>
         <?php if (count($chips) > 1) : ?>
-            <a class="optimizr-link" href="<?php echo esc_url(haptic_tracking_url($report['days'], $view, ['family' => '', 'act' => '', 'path' => ''])); ?>" data-track-nav="clear:all"><?php esc_html_e('Show everything', 'optimizr'); ?></a>
+            <a class="optimizr-link" href="<?php echo esc_url(haptic_tracking_url($report['days'], $view, ['family' => '', 'act' => '', 'path' => '', 'device' => ''])); ?>" data-track-nav="clear:all"><?php esc_html_e('Show everything', 'optimizr'); ?></a>
         <?php endif; ?>
     </div>
     <?php
@@ -897,7 +1157,11 @@ function haptic_render_tracking_hero(array $report, array $groups, $woo, $measur
     $days = $report['days'];
     $view = $report['view'];
     $delta = haptic_tracking_delta($report['total'], $report['previous']);
-    $since = (string) get_option('haptic_tracking_since', '');
+    $since = $report['since'];
+    // Moyenne par jour : sur les jours réellement comptés (début du comptage, ou de la note de l'appareil, en cours de période)
+    $counted = max(1, count(array_filter($report['current'], function ($day) use ($since) {
+        return $day >= $since;
+    })));
     // Famille mise en avant : celle du filtre, ou celle de l'action filtrée
     $family = $view['act'] !== '' ? $report['rows'][$view['act']]['group'] : $view['family'];
     ?>
@@ -911,7 +1175,7 @@ function haptic_render_tracking_hero(array $report, array $groups, $woo, $measur
                 <p class="optimizr-track__total"><strong><?php echo esc_html(number_format_i18n($report['total'])); ?></strong> <?php echo esc_html(_n('conversion', 'conversions', $report['total'], 'optimizr')); ?>
                     <small><?php
                         /* translators: %s: average number of conversions per day */
-                        echo esc_html(sprintf(__('· %s a day', 'optimizr'), number_format_i18n($report['total'] / $days, 1)));
+                        echo esc_html(sprintf(__('· %s a day', 'optimizr'), number_format_i18n($report['total'] / $counted, 1)));
                     ?></small></p>
                 <p class="optimizr-track__compare">
                     <?php if ($delta !== null) : ?>
@@ -1100,7 +1364,7 @@ function haptic_render_tracking_day(array $report, array $groups, $woo, $measure
     $shifted = array_map(function ($day) {
         return gmdate('Y-m-d', strtotime($day . ' -7 days'));
     }, $bar['days']);
-    $since = (string) get_option('haptic_tracking_since', '');
+    $since = $report['since'];
     $before = null;
     if ($since !== '' && $since <= $shifted[0]) {
         $before = 0;
@@ -1222,6 +1486,23 @@ function haptic_render_tracking_day(array $report, array $groups, $woo, $measure
                         <?php endforeach; ?>
                     </dl>
                 <?php endif; ?>
+                <?php if ($detail['elements']) :
+                    $max_element = max(1, $detail['elements'][0]['hits']);
+                    ?>
+                    <h4 class="optimizr-track__day-label"><?php esc_html_e('What was used', 'optimizr'); ?></h4>
+                    <ul class="optimizr-track__day-list">
+                        <?php foreach (array_slice($detail['elements'], 0, 5) as $item) :
+                            $row = $report['rows'][$item['action']];
+                            $color = $groups[$row['group']][1] ?? '';
+                            ?>
+                            <li>
+                                <span class="optimizr-track__element" title="<?php echo esc_attr($row['title']); ?>"><i style="background:<?php echo esc_attr($color); ?>"></i><?php echo esc_html(haptic_tracking_element_label($item['action'], $item['element'])); ?></span>
+                                <b><?php echo esc_html(number_format_i18n($item['hits'])); ?></b>
+                                <span class="optimizr-track__day-bar"><span style="width:<?php echo esc_attr(round($item['hits'] / $max_element * 100, 2)); ?>%;background:<?php echo esc_attr($color); ?>"></span></span>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php endif; ?>
                 <?php if ($week) : ?>
                     <h4 class="optimizr-track__day-label"><?php esc_html_e('By day', 'optimizr'); ?></h4>
                     <dl class="optimizr-track__day-facts">
@@ -1237,7 +1518,253 @@ function haptic_render_tracking_day(array $report, array $groups, $woo, $measure
                 <?php endif; ?>
             </div>
         </div>
+        <?php if ($detail['hours']) :
+            $max_hour = max($detail['hours']);
+            ?>
+            <h4 class="optimizr-track__day-label optimizr-track__day-label--hours"><?php esc_html_e('By hour', 'optimizr'); ?></h4>
+            <div class="optimizr-track__hourly">
+            <div class="optimizr-track__hours">
+                <?php for ($hour = 0; $hour < 24; $hour++) :
+                    $hits = $detail['hours'][$hour] ?? 0;
+                    ?>
+                    <span class="optimizr-track__hour" title="<?php echo esc_attr(haptic_tracking_hour_range($hour, $hour + 1) . ' : ' . number_format_i18n($hits)); ?>">
+                        <?php if ($hits) : ?><span class="optimizr-track__fill" style="height:<?php echo esc_attr(round($hits / $max_hour * 100, 2)); ?>%"><span></span></span><?php endif; ?>
+                    </span>
+                <?php endfor; ?>
+            </div>
+            <?php haptic_render_tracking_hours_axis(); ?>
+            </div>
+        <?php endif; ?>
     </div>
+    <?php
+}
+
+/** Heure en clair : « 14 h ». */
+function haptic_tracking_hour_label($hour)
+{
+    /* translators: %d: hour of the day, from 0 to 24 */
+    return sprintf(__('%d:00', 'optimizr'), $hour);
+}
+
+/** Créneau en clair : « de 9 h à 12 h ». */
+function haptic_tracking_hour_range($from, $to)
+{
+    /* translators: 1: hour of the day, e.g. "9:00", 2: hour of the day, e.g. "12:00" */
+    return sprintf(__('%1$s to %2$s', 'optimizr'), haptic_tracking_hour_label($from), haptic_tracking_hour_label($to));
+}
+
+/** Repères sous les 24 barres d'heures : 0 h, 6 h, 12 h, 18 h. */
+function haptic_render_tracking_hours_axis()
+{
+    ?>
+    <div class="optimizr-track__hours-axis" aria-hidden="true">
+        <?php foreach ([0, 6, 12, 18] as $hour) : ?>
+            <span><?php echo esc_html(haptic_tracking_hour_label($hour)); ?></span>
+        <?php endforeach; ?>
+    </div>
+    <?php
+}
+
+/** Pied des cartes qui dépendent de la table en version 2, si ce détail n'est noté que depuis une partie de la période. */
+function haptic_render_tracking_detail_since(array $report, array $details)
+{
+    if ($details['since'] === '' || $details['since'] <= $report['current'][0]) {
+        return;
+    }
+    ?>
+    <div class="optimizr-card__foot">
+        <span><?php
+            /* translators: %s: date */
+            echo esc_html(sprintf(__('Recorded since %s.', 'optimizr'), date_i18n(get_option('date_format'), strtotime($details['since']))));
+        ?></span>
+    </div>
+    <?php
+}
+
+/**
+ * Carte « Appareils » : conversions de la vue par type d'appareil, aux couleurs des familles. Chaque appareil est un
+ * filtre. Tant que rien n'a été noté, la carte annonce ce qui va l'être.
+ */
+function haptic_render_tracking_devices(array $report, array $details, array $groups)
+{
+    if (!haptic_tracking_has_detail()) {
+        return;
+    }
+    $view = $report['view'];
+    $known = array_sum(array_column($details['devices'], 'total'));
+    $max = max(1, max(array_column($details['devices'], 'total')));
+    ?>
+    <section class="optimizr-card">
+        <div class="optimizr-card__header">
+            <h3 class="optimizr-card__title"><?php esc_html_e('Devices', 'optimizr'); ?></h3>
+            <?php if ($known) : ?><span class="optimizr-card__desc"><?php esc_html_e('click to filter', 'optimizr'); ?></span><?php endif; ?>
+        </div>
+        <?php if (!$known) : ?>
+            <p class="optimizr-card__empty"><?php echo esc_html($report['filtered']
+                ? __('No conversion matches this filter over the period.', 'optimizr')
+                : __('Optimizr now also records the type of device, the time of day and what was used (number, file, form, button). The next conversions will appear here.', 'optimizr')); ?></p>
+        <?php else : ?>
+            <div class="optimizr-card__body">
+                <ul class="optimizr-track__pages">
+                    <?php foreach (haptic_tracking_devices() as $key => list(, $label)) :
+                        $device = $details['devices'][$key];
+                        ?>
+                        <li class="<?php echo $view['device'] === $key ? 'is-selected' : ''; ?>">
+                            <a class="optimizr-track__name" href="<?php echo esc_url(haptic_tracking_url($report['days'], $view, haptic_tracking_toggle($view, 'device', $key))); ?>" data-track-nav="device:<?php echo esc_attr($key); ?>"<?php echo $view['device'] === $key ? ' aria-current="true"' : ''; ?>><?php echo esc_html($label); ?></a>
+                            <span class="optimizr-track__pagecount">
+                                <span class="optimizr-track__trend optimizr-track__trend--flat"><?php echo esc_html(number_format_i18n($device['total'] / $known * 100) . ' %'); ?></span>
+                                <b><?php echo esc_html(number_format_i18n($device['total'])); ?></b>
+                            </span>
+                            <span class="optimizr-track__pagebar">
+                                <?php foreach ($groups as $group => list($group_label, $color)) :
+                                    if (empty($device['groups'][$group])) {
+                                        continue;
+                                    }
+                                    ?>
+                                    <span style="width:<?php echo esc_attr(round($device['groups'][$group] / $max * 100, 2)); ?>%;background:<?php echo esc_attr($color); ?>" title="<?php echo esc_attr($group_label . ' · ' . number_format_i18n($device['groups'][$group])); ?>"></span>
+                                <?php endforeach; ?>
+                            </span>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            </div>
+            <?php haptic_render_tracking_detail_since($report, $details); ?>
+        <?php endif; ?>
+    </section>
+    <?php
+}
+
+/**
+ * Carte « Heures » : conversions de la vue par heure de la journée (24 barres aux couleurs des familles), puis par
+ * jour de la semaine et créneau de trois heures (tableau teinté selon le nombre), et le créneau le plus actif.
+ * Heures du site (réglage « Fuseau horaire »).
+ */
+function haptic_render_tracking_hours(array $report, array $details, array $groups)
+{
+    global $wp_locale;
+    if (!$details['timed']) {
+        return;
+    }
+    $max_hour = max(1, max(array_column($details['hours'], 'total')));
+    $max_slot = 1;
+    $best = [0, 0];
+    foreach ($details['slots'] as $weekday => $slots) {
+        foreach ($slots as $slot => $hits) {
+            if ($hits > $max_slot) {
+                $max_slot = $hits;
+                $best = [$weekday, $slot];
+            }
+        }
+    }
+    $start = (int) get_option('start_of_week', 1);
+    ?>
+    <section class="optimizr-card">
+        <div class="optimizr-card__header">
+            <h3 class="optimizr-card__title"><?php esc_html_e('Hours', 'optimizr'); ?></h3>
+            <span class="optimizr-card__desc"><?php esc_html_e('site time', 'optimizr'); ?></span>
+        </div>
+        <div class="optimizr-card__body">
+            <div class="optimizr-track__hourly">
+            <div class="optimizr-track__hours">
+                <?php foreach ($details['hours'] as $hour => $item) : ?>
+                    <span class="optimizr-track__hour" title="<?php echo esc_attr(haptic_tracking_hour_range($hour, $hour + 1) . ' : ' . number_format_i18n($item['total'])); ?>">
+                        <?php if ($item['total']) : ?>
+                            <span class="optimizr-track__fill" style="height:<?php echo esc_attr(round($item['total'] / $max_hour * 100, 2)); ?>%">
+                                <?php foreach ($groups as $key => list(, $color)) :
+                                    if (empty($item['groups'][$key])) {
+                                        continue;
+                                    }
+                                    ?>
+                                    <span style="flex-grow:<?php echo esc_attr($item['groups'][$key]); ?>;background:<?php echo esc_attr($color); ?>"></span>
+                                <?php endforeach; ?>
+                            </span>
+                        <?php endif; ?>
+                    </span>
+                <?php endforeach; ?>
+            </div>
+            <?php haptic_render_tracking_hours_axis(); ?>
+            </div>
+            <table class="optimizr-track__heat">
+                <caption class="screen-reader-text"><?php esc_html_e('Conversions by day of the week and three-hour slot', 'optimizr'); ?></caption>
+                <thead><tr>
+                    <td></td>
+                    <?php for ($slot = 0; $slot < 8; $slot++) : ?>
+                        <th scope="col" title="<?php echo esc_attr(haptic_tracking_hour_range($slot * 3, $slot * 3 + 3)); ?>"><?php echo esc_html(haptic_tracking_hour_label($slot * 3)); ?></th>
+                    <?php endfor; ?>
+                </tr></thead>
+                <tbody>
+                    <?php for ($i = 0; $i < 7; $i++) :
+                        $weekday = ($start + $i) % 7;
+                        $name = $wp_locale->get_weekday($weekday);
+                        ?>
+                        <tr>
+                            <th scope="row" title="<?php echo esc_attr($name); ?>"><?php echo esc_html($wp_locale->get_weekday_abbrev($name)); ?></th>
+                            <?php foreach ($details['slots'][$weekday] as $slot => $hits) :
+                                $heat = $hits / $max_slot;
+                                ?>
+                                <td class="<?php echo $heat > .55 ? 'is-hot' : ''; ?>"<?php echo $hits ? ' style="background:rgba(56,88,233,' . esc_attr(round(.08 + $heat * .87, 2)) . ')"' : ''; ?> title="<?php echo esc_attr($name . ', ' . haptic_tracking_hour_range($slot * 3, $slot * 3 + 3) . ' : ' . number_format_i18n($hits)); ?>"><?php echo $hits ? esc_html(number_format_i18n($hits)) : ''; ?></td>
+                            <?php endforeach; ?>
+                        </tr>
+                    <?php endfor; ?>
+                </tbody>
+            </table>
+            <?php if ($max_slot >= 3) : ?>
+                <p class="optimizr-track__weeknote"><?php echo wp_kses(sprintf(
+                    /* translators: 1: day of the week, 2: time slot, e.g. "9:00 to 12:00", 3: number of conversions */
+                    __('Busiest slot: <strong>%1$s, %2$s</strong>, with %3$s conversions.', 'optimizr'),
+                    esc_html($wp_locale->get_weekday($best[0])),
+                    esc_html(haptic_tracking_hour_range($best[1] * 3, $best[1] * 3 + 3)),
+                    esc_html(number_format_i18n($max_slot))
+                ), ['strong' => []]); ?></p>
+            <?php endif; ?>
+        </div>
+        <?php haptic_render_tracking_detail_since($report, $details); ?>
+    </section>
+    <?php
+}
+
+/**
+ * Carte « Ce qui est utilisé » : les éléments du site qui servent le plus (numéro appelé, fichier téléchargé,
+ * formulaire envoyé, texte du bouton, produit ajouté au panier). Chaque ligne filtre sur son action.
+ */
+function haptic_render_tracking_elements(array $report, array $details, array $groups)
+{
+    if (!$details['elements']) {
+        return;
+    }
+    $view = $report['view'];
+    $limit = $view['act'] !== '' ? 12 : 8;
+    $items = array_slice($details['elements'], 0, $limit);
+    $max = max(1, $items[0]['hits']);
+    $more = count($details['elements']) - count($items);
+    ?>
+    <section class="optimizr-card">
+        <div class="optimizr-card__header">
+            <h3 class="optimizr-card__title"><?php esc_html_e('What is used', 'optimizr'); ?></h3>
+            <span class="optimizr-card__desc"><?php esc_html_e('number, file, form, button', 'optimizr'); ?></span>
+        </div>
+        <div class="optimizr-card__body">
+            <ul class="optimizr-track__day-list optimizr-track__elements">
+                <?php foreach ($items as $item) :
+                    $row = $report['rows'][$item['action']];
+                    $color = $groups[$row['group']][1] ?? '';
+                    ?>
+                    <li>
+                        <a href="<?php echo esc_url(haptic_tracking_url($report['days'], $view, haptic_tracking_toggle($view, 'act', $item['action']))); ?>" data-track-nav="<?php echo esc_attr('act:' . $item['action'] . ':element:' . $item['element']); ?>"><i style="background:<?php echo esc_attr($color); ?>"></i><?php echo esc_html(haptic_tracking_element_label($item['action'], $item['element'])); ?><?php if ($view['act'] === '') : ?> <small><?php echo esc_html($row['title']); ?></small><?php endif; ?></a>
+                        <b><?php echo esc_html(number_format_i18n($item['hits'])); ?></b>
+                        <span class="optimizr-track__day-bar"><span style="width:<?php echo esc_attr(round($item['hits'] / $max * 100, 2)); ?>%;background:<?php echo esc_attr($color); ?>"></span></span>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+            <?php if ($more > 0) : ?>
+                <p class="optimizr-track__note"><?php
+                    /* translators: %s: number of items */
+                    echo esc_html(sprintf(_n('and %s other', 'and %s others', $more, 'optimizr'), number_format_i18n($more)));
+                ?></p>
+            <?php endif; ?>
+        </div>
+        <?php haptic_render_tracking_detail_since($report, $details); ?>
+    </section>
     <?php
 }
 

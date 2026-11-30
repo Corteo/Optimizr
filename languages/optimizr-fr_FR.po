@@ -4406,3 +4406,86 @@ msgstr "%1$s sur %2$s"
 #: functions/tracking.php
 msgid "Share of conversions from visitors who refused cookies: Google Analytics and Google Ads count the rest only."
 msgstr "Part des conversions de visiteurs qui ont refusé les cookies : Google Analytics et Google Ads ne comptent que le reste."
+
+#: functions/tracking.php
+msgid "Tablet"
+msgstr "Tablette"
+
+#: functions/tracking.php
+msgid "Computer"
+msgstr "Ordinateur"
+
+#: functions/tracking.php
+msgid "The counting table could not be updated"
+msgstr "La table des compteurs n'a pas pu être mise à jour"
+
+#: functions/tracking.php
+msgid "Conversions are still counted, but this tab cannot display them yet. Optimizr tries again every hour. If this message stays, ask your host to check that the database user may alter tables."
+msgstr "Les conversions sont toujours comptées, mais cet onglet ne peut pas encore les afficher. Optimizr réessaie toutes les heures. Si ce message reste, demandez à votre hébergeur de vérifier que l'utilisateur de la base de données a le droit de modifier les tables."
+
+#: functions/tracking.php
+msgid "What was used"
+msgstr "Ce qui a servi"
+
+#: functions/tracking.php
+msgid "By hour"
+msgstr "Par heure"
+
+#. translators: %d: hour of the day, from 0 to 24
+#: functions/tracking.php
+msgid "%d:00"
+msgstr "%d h"
+
+#. translators: 1: hour of the day, e.g. "9:00", 2: hour of the day, e.g. "12:00"
+#: functions/tracking.php
+msgid "%1$s to %2$s"
+msgstr "de %1$s à %2$s"
+
+#. translators: %s: date
+#: functions/tracking.php
+msgid "Recorded since %s."
+msgstr "Noté depuis le %s."
+
+#: functions/tracking.php
+msgid "Devices"
+msgstr "Appareils"
+
+#: functions/tracking.php
+msgid "click to filter"
+msgstr "cliquez pour filtrer"
+
+#: functions/tracking.php
+msgid "Optimizr now also records the type of device, the time of day and what was used (number, file, form, button). The next conversions will appear here."
+msgstr "Optimizr note désormais aussi le type d'appareil, l'heure et ce qui a servi (numéro, fichier, formulaire, bouton). Les prochaines conversions apparaîtront ici."
+
+#: functions/tracking.php
+msgid "Hours"
+msgstr "Heures"
+
+#: functions/tracking.php
+msgid "site time"
+msgstr "heure du site"
+
+#: functions/tracking.php
+msgid "Conversions by day of the week and three-hour slot"
+msgstr "Conversions par jour de la semaine et créneau de trois heures"
+
+#. translators: 1: day of the week, 2: time slot, e.g. "9:00 to 12:00", 3: number of conversions
+#: functions/tracking.php
+msgid "Busiest slot: <strong>%1$s, %2$s</strong>, with %3$s conversions."
+msgstr "Créneau le plus actif : <strong>le %1$s, %2$s</strong>, avec %3$s conversions."
+
+#: functions/tracking.php
+msgid "What is used"
+msgstr "Ce qui est utilisé"
+
+#: functions/tracking.php
+msgid "number, file, form, button"
+msgstr "numéro, fichier, formulaire, bouton"
+
+#. translators: %s: number of items
+#: functions/tracking.php
+msgid "and %s other"
+msgid_plural "and %s others"
+msgstr[0] "et %s autre"
+msgstr[1] "et %s autres"
