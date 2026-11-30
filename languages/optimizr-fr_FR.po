@@ -4567,3 +4567,14 @@ msgstr "Taux"
 msgctxt "conversions, column heading"
 msgid "Conv."
 msgstr "Conv."
+
+#: functions/tracking.php
+msgid "Google searches (clicks):"
+msgstr "Recherches Google (clics) :"
+
+#. translators: %s: number of clicks
+#: functions/tracking.php
+msgid "%s click from Google over the period"
+msgid_plural "%s clicks from Google over the period"
+msgstr[0] "%s clic depuis Google sur la période"
+msgstr[1] "%s clics depuis Google sur la période"

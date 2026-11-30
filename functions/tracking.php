@@ -2131,6 +2131,9 @@ function haptic_render_tracking_pages(array $report, array $groups)
     }
     $max = $report['pages'] ? max(1, array_sum(reset($report['pages']))) : 1;
     $visits = !empty($report['visits']['pages']);
+    // Recherches qui amènent sur chaque page, fournies par une autre extension (Optimizr Pro : Search Console) :
+    // [chemin => [recherche => clics]]
+    $queries = $report['pages'] ? (array) apply_filters('haptic_tracking_page_queries', [], array_map('strval', array_keys($report['pages'])), $report) : [];
     ?>
     <section class="optimizr-card">
         <div class="optimizr-card__header">
@@ -2184,6 +2187,17 @@ function haptic_render_tracking_pages(array $report, array $groups)
                                     <span style="width:<?php echo esc_attr(round($by_group[$group] / $max * 100, 2)); ?>%;background:<?php echo esc_attr($color); ?>" title="<?php echo esc_attr($label . ' · ' . number_format_i18n($by_group[$group])); ?>"></span>
                                 <?php endforeach; ?>
                             </span>
+                            <?php if (!empty($queries[$page]) && is_array($queries[$page])) : ?>
+                                <span class="optimizr-track__pagequeries">
+                                    <span><?php esc_html_e('Google searches (clicks):', 'optimizr'); ?></span>
+                                    <?php foreach (array_slice($queries[$page], 0, 3, true) as $query => $clicks) : ?>
+                                        <span title="<?php
+                                            /* translators: %s: number of clicks */
+                                            echo esc_attr(sprintf(_n('%s click from Google over the period', '%s clicks from Google over the period', (int) $clicks, 'optimizr'), number_format_i18n((int) $clicks)));
+                                        ?>"><q><?php echo esc_html($query); ?></q> <b><?php echo esc_html(number_format_i18n((int) $clicks)); ?></b></span>
+                                    <?php endforeach; ?>
+                                </span>
+                            <?php endif; ?>
                         </li>
                     <?php endforeach; ?>
                 </ul>

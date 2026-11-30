@@ -4725,6 +4725,26 @@ a.optimizr-track__day-btn:focus {
     text-align: right;
 }
 
+/* Recherches Google qui amènent sur la page */
+
+.optimizr-track__pagequeries {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 1 / -1;
+    gap: 2px 12px;
+    color: var(--o-muted);
+    font-size: 12px;
+}
+
+.optimizr-track__pagequeries q {
+    color: var(--o-text);
+}
+
+.optimizr-track__pagequeries b {
+    font-size: 12px;
+    font-weight: 600;
+}
+
 .optimizr-track__pagecol {
     font-size: 13px;
     font-variant-numeric: tabular-nums;
