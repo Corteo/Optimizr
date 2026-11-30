@@ -480,8 +480,43 @@
         });
     }
 
+    /* ---------- Donner mon avis (functions/feedback.php) ---------- */
+
+    function initFeedback() {
+        var dialog = document.querySelector('[data-optimizr-feedback]');
+        var open = document.querySelector('[data-optimizr-feedback-open]');
+        if (!dialog || !open || typeof dialog.showModal !== 'function') {
+            return;
+        }
+
+        open.addEventListener('click', function () {
+            dialog.showModal();
+            dialog.querySelector('textarea').focus();
+        });
+        dialog.querySelector('[data-optimizr-feedback-close]').addEventListener('click', function () {
+            dialog.close();
+            open.focus();
+        });
+        // Clic sur le fond assombri : fermeture
+        dialog.addEventListener('click', function (event) {
+            if (event.target === dialog) {
+                dialog.close();
+            }
+        });
+        // Un seul envoi, même en cas de double clic
+        dialog.querySelector('form').addEventListener('submit', function (event) {
+            var button = event.target.querySelector('[type="submit"]');
+            if (button.disabled) {
+                event.preventDefault();
+                return;
+            }
+            button.disabled = true;
+        });
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
         initNav();
+        initFeedback();
         initSaveBar();
         initDashboard();
         initCookieBanner();

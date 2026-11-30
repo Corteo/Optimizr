@@ -4,6 +4,16 @@ Toutes les évolutions notables d'Optimizr sont consignées ici.
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et la numérotation suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
+## [7.27.0] - 2026-11-30
+
+### Ajouté
+- **« Donner mon avis »** (`functions/feedback.php`) : un bouton de l'en-tête de la page d'options, sur tous les onglets, ouvre une fenêtre où l'administrateur écrit un retour à l'auteur d'Optimizr. Il choisit le sujet (quelque chose ne fonctionne pas, une idée, une question, autre chose), écrit son message et laisse, s'il veut une réponse, son adresse email (celle de son compte est proposée).
+  - Les informations techniques sont jointes si la case reste cochée : adresse du site, versions d'Optimizr, d'Optimizr Pro, de WordPress et de PHP, thème, langue et modules actifs. La fenêtre les nomme avant l'envoi. Aucun mot de passe, réglage ni contenu du site n'est transmis.
+  - Le retour part par email (`wp_mail()`, depuis le serveur du site) vers hello@hapticstudio.fr, aux couleurs d'Optimizr et toujours en français. « Répondre » dans la messagerie écrit directement à l'administrateur. Un message confirme l'envoi, ou dit que le site n'arrive pas à envoyer d'emails et donne l'adresse à laquelle écrire.
+  - Limité à 5 envois par heure et par compte, 5 000 caractères par message. Réservé aux comptes qui peuvent régler Optimizr.
+  - Destinataire modifiable par la constante `HAPTIC_OPTIMIZR_FEEDBACK_EMAIL` ou le filtre `haptic_feedback_recipient` (une adresse vide masque le bouton) ; informations jointes par le filtre `haptic_feedback_context`.
+- `haptic_mail_send()` accepte des en-têtes supplémentaires (4e argument), par exemple `Reply-To`.
+
 ## [7.25.0] - 2026-11-24
 
 Première étape de la prise en charge des réseaux multisites (sous-domaines, sous-dossiers ou un domaine par site). Rien ne change sur un site simple.

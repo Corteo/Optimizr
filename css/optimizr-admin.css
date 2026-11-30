@@ -4285,3 +4285,83 @@
         flex-basis: calc(100% - 86px);
     }
 }
+
+/* ---------- Donner mon avis (functions/feedback.php) ---------- */
+
+.optimizr-feedback {
+    width: min(560px, calc(100vw - 32px));
+    max-height: calc(100vh - 64px);
+    padding: 0;
+    border: 1px solid var(--o-border);
+    border-radius: var(--o-radius);
+    background: var(--o-surface);
+    color: var(--o-text);
+    box-shadow: 0 24px 64px rgba(11, 20, 55, .24);
+}
+
+.optimizr-feedback::backdrop {
+    background: rgba(11, 20, 55, .45);
+}
+
+.optimizr-feedback__head,
+.optimizr-feedback__body,
+.optimizr-feedback__actions {
+    padding: 20px 24px;
+}
+
+.optimizr-feedback__head {
+    border-bottom: 1px solid var(--o-border-soft);
+}
+
+.optimizr-feedback__head .optimizr-card__title {
+    margin: 0 0 4px;
+}
+
+.optimizr-feedback__body {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.optimizr-feedback__body p {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+}
+
+.optimizr-feedback__body label {
+    font-weight: 600;
+}
+
+.optimizr-feedback__body .optimizr-check,
+.optimizr-feedback__body .optimizr-check span {
+    font-weight: 400;
+}
+
+.optimizr-feedback__body select,
+.optimizr .optimizr-feedback__body input[type="email"] {
+    max-width: none;
+}
+
+/* Champ email : même style que les autres champs de la page */
+.optimizr input[type="email"] {
+    width: 100%;
+    min-height: 40px;
+    margin: 0;
+    padding: 8px 12px;
+    border: 1px solid var(--o-border-input);
+    border-radius: var(--o-radius-field);
+    background: var(--o-surface);
+    color: var(--o-text);
+    font-size: 14px;
+    line-height: 1.4;
+    box-shadow: none;
+}
+
+.optimizr-feedback__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    border-top: 1px solid var(--o-border-soft);
+}
