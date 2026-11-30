@@ -4,6 +4,23 @@ Toutes les évolutions notables d'Optimizr sont consignées ici.
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et la numérotation suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
+## [7.29.1] - 2026-11-30
+
+Les sites installés depuis GitHub trouvent les nouvelles versions plus vite et plus sûrement. Version GitHub seulement (`functions/github-updates.php`) : rien ne change dans la version WordPress.org.
+
+### Corrigé
+- **« Vérifier à nouveau » ne relisait pas GitHub** : WordPress ne refait pas sa vérification des extensions dans la minute qui suit la précédente, et l'ouverture de l'écran **Tableau de bord › Mises à jour** en lance déjà une. Le clic qui suivait ne passait donc pas par Optimizr, et la version gardée en cache (12 heures) restait affichée. Optimizr relit désormais GitHub lui-même sur cet écran : toujours avec « Vérifier à nouveau », sinon dès que la dernière lecture a plus de 5 minutes. Sur l'écran **Extensions**, dès qu'elle a plus d'une heure.
+- **Une release lue n'apparaissait qu'à la vérification suivante de WordPress** (jusqu'à 12 heures plus tard). La release en cache est maintenant inscrite à chaque lecture des mises à jour (filtre `site_transient_update_plugins`), sans requête supplémentaire.
+- **Version tout juste installée encore proposée** : à la fin d'une mise à jour, WordPress relance une vérification alors que l'ancien code est encore en mémoire. La version installée est maintenant la plus haute entre celle du code chargé et celle lue sur le disque, et la release en cache est effacée avant cette vérification.
+- **Release sans archive gardée 12 heures** : une vérification tombée entre la publication de la release et l'envoi de `optimizr-X.Y.Z.zip` par le workflow retenait « aucune release » pendant 12 heures. Quand rien d'exploitable n'est lu, le nouvel essai a lieu une heure plus tard.
+
+### Ajouté
+- **Secours quand l'API GitHub ne répond pas** ou a atteint sa limite (60 requêtes anonymes par heure et par adresse IP, vite atteintes sur un hébergement mutualisé) : le numéro de la dernière release est lu sur la page publique `github.com/Corteo/Optimizr/releases/latest`, et l'archive vérifiée par une requête HEAD. Les notes de version ne sont alors pas affichées dans « Voir les détails ».
+
+### À savoir
+- Les sites en version antérieure à 7.19.0 n'ont aucun outil de mise à jour (retiré en 6.0.0, revenu en 7.19.0) : ils installent la dernière version une fois à la main (Extensions › Ajouter une extension › Téléverser, « Remplacer la version installée »).
+- Les sites en 7.19.0 à 7.29.0 verront la 7.29.1 avec l'ancien comportement : dans les 12 heures, ou avec « Vérifier à nouveau » cliqué plus d'une minute après l'ouverture de l'écran.
+
 ## [7.29.0] - 2026-11-30
 
 Le graphique de l'onglet Suivi devient le point d'entrée du détail, et de nouveaux croisements répondent à « quel jour, à quelle heure, sur quel appareil, avec quoi ? ».
