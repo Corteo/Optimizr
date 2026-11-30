@@ -4,7 +4,7 @@
  * Plugin Name: Optimizr
  * Plugin URI: https://optimizr.hapticstudio.fr/
  * Description: Cookie consent (Tarteaucitron), SEO meta tags, login protection, page cache and maintenance tools in a single settings page, enabled module by module.
- * Version: 7.25.0
+ * Version: 7.26.0
  * Requires at least: 6.2
  * Requires PHP: 7.4
  * Author: Haptic
@@ -20,7 +20,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Doit rester synchronisé avec l'en-tête "Version" ci-dessus (SemVer, cf. README.md)
-define('HAPTIC_OPTIMIZR_VERSION', '7.25.0');
+define('HAPTIC_OPTIMIZR_VERSION', '7.26.0');
 define('HAPTIC_OPTIMIZR_FILE', __FILE__);
 define('HAPTIC_OPTIMIZR_PATH', plugin_dir_path(__FILE__));
 define('HAPTIC_OPTIMIZR_URL', plugin_dir_url(__FILE__));
@@ -40,6 +40,8 @@ add_action('init', function () {
 require_once(__DIR__ . '/functions/activation.php');
 require_once(__DIR__ . '/functions/admin-ui.php');
 require_once(__DIR__ . '/functions/dashboard.php');
+// Widget « Optimizr » du tableau de bord de WordPress (option de l'onglet Outils)
+require_once(__DIR__ . '/functions/dashboard-widget.php');
 // Menu « Optimizr » de la barre d'administration (front et administration)
 require_once(__DIR__ . '/functions/admin-bar.php');
 // Barre flottante qui remplace la barre d'administration sur le site (option de l'onglet Outils)
