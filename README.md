@@ -6,7 +6,7 @@ Chaque fonctionnalité est un **module** que l'on active ou désactive depuis le
 
 Optimizr est la version gratuite, publiable sur WordPress.org. Les fonctionnalités avancées (redirections et journal des 404, types de contenu, SEO local, pages spéciales, assistant IA, sitemap, sécurité complète…) sont dans l'extension séparée **[Optimizr Pro](https://github.com/Corteo/Optimizr-pro)**, qui se branche sur Optimizr par ses points d'extension et reprend les réglages existants.
 
-**Version actuelle :** 7.26.0 · [Historique des versions](CHANGELOG.md)
+**Version actuelle :** 7.27.0 · [Historique des versions](CHANGELOG.md)
 
 Pour les administrateurs, un menu **Optimizr** dans la barre d'administration (sur le site comme dans l'administration) ouvre le tableau de bord du plugin et chacun de ses onglets, l'assistant de configuration et le suivi des campagnes.
 
@@ -121,6 +121,7 @@ Ouvrez le menu **Optimizr** dans la barre latérale de l'administration.
 - **Menu latéral :** les onglets sont rangés à gauche de la page, par rubrique, dans l'ordre et avec les couleurs des thèmes du tableau de bord : Tableau de bord et Suivi en tête, puis Sécurité et conformité (Cookies & RGPD, Sécurité, Emails), Visibilité (SEO, et avec Optimizr Pro Search Console, Redirections, SEO local, Assistant IA), Performance (Cache, Images, Audit), Contenu et outils (avec Optimizr Pro Types de contenu, Pages spéciales, Connecteur IA ; Outils). La rubrique d'un onglet est celle de son module (`haptic_dashboard_groups()`), ou sa clé `group`. Sur petit écran, le menu devient une liste déroulante.
 - **Un onglet par module :** chaque onglet s'enregistre séparément avec le bouton « Enregistrer les modifications » en bas de page. Une alerte signale les modifications non enregistrées.
 - **Audit :** audit Lighthouse d'une page, sur mobile ou sur ordinateur, et historique des scores.
+- **Donner mon avis :** le bouton « Donner mon avis » de l'en-tête, sur tous les onglets, ouvre une fenêtre pour écrire à l'auteur d'Optimizr (problème, idée, question). Le message part par email vers hello@hapticstudio.fr depuis le serveur du site, avec l'adresse de réponse de l'administrateur et, si la case reste cochée, les informations techniques (adresse du site, versions, thème, langue, modules actifs). Rien n'est envoyé sans clic sur « Envoyer » ; 5 envois par heure et par compte au plus.
 - **Outils :** import depuis Yoast SEO, All in One SEO, Rank Math, SEOPress, The SEO Framework et Solid Security, export et import des réglages, choix de ce qu'efface la suppression du plugin.
 
 ## Pour les développeurs
@@ -130,6 +131,7 @@ Ouvrez le menu **Optimizr** dans la barre latérale de l'administration.
 | Constante (`wp-config.php`) | Rôle |
 |---|---|
 | `OPTIMIZR_DISABLE_CUSTOM_LOGIN` | `true` désactive l'adresse de connexion personnalisée (retour à wp-login.php), en cas de blocage. |
+| `HAPTIC_OPTIMIZR_FEEDBACK_EMAIL` | Adresse qui reçoit les retours du bouton « Donner mon avis » (par défaut hello@hapticstudio.fr) ; vide, le bouton disparaît. |
 
 ### Points d'extension
 
@@ -140,6 +142,8 @@ Ouvrez le menu **Optimizr** dans la barre latérale de l'administration.
 | `haptic_admin_tab_aliases` | filtre | Anciennes adresses d'onglets (`tab=`) redirigées vers leur nouvelle place quand l'onglet n'existe plus. |
 | `haptic_admin_nav_icons` | filtre | Icônes des liens de tête du menu latéral (tableau de bord, suivi). |
 | `haptic_admin_aside_{onglet}` | action | Afficher un panneau latéral dans un onglet. |
+| `haptic_feedback_recipient` | filtre | Adresse qui reçoit les retours du bouton « Donner mon avis » (vide : bouton masqué). |
+| `haptic_feedback_context` | filtre | Informations techniques jointes à un retour (libellé => valeur). |
 | `haptic_site_health_checks` | filtre | Ajouter une vérification à l'état du site (en-tête du tableau de bord). Clés `module` ou `group` facultatives : thème auquel rattacher un point à régler (sinon déduit de l'onglet du lien). |
 | `haptic_dashboard_groups` | filtre | Thèmes du tableau de bord : libellé, icône, couleurs et modules de chacun. |
 | `haptic_dashboard_actions` | filtre | Actions rapides de l'en-tête du tableau de bord (`label`, `url`, `icon`). |
@@ -232,6 +236,7 @@ functions/images.php     Module Images : conversion des images importées en Web
 functions/media-panel.php Panneau « Optimizr » de la fiche des images de la médiathèque (+ css/optimizr-media.css, js/optimizr-media.js)
 functions/mails.php      Module Emails
 functions/mail-template.php  Mise en page des emails envoyés par Optimizr
+functions/feedback.php   Bouton « Donner mon avis » : retour envoyé par email à l'auteur
 functions/security.php   Module Sécurité, protection de la connexion (+ security-admin.php : onglet de réglages)
 functions/security-2fa*.php  Double authentification : connexion (security-2fa.php), profil (security-2fa-profile.php, js/optimizr-2fa.js)
 functions/security-welcome.php  Écran « Sécurisez votre compte » proposé après la connexion et à la fin de l'assistant (+ css/optimizr-welcome.css)

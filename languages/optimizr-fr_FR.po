@@ -4007,6 +4007,117 @@ msgstr[1] "Réglages copiés vers %s sites."
 msgid "The first %1$s sites of %2$s are shown."
 msgstr "Les %1$s premiers sites sur %2$s sont affichés."
 
+#: functions/feedback.php
+msgid "Give feedback"
+msgstr "Donner mon avis"
+
+#: functions/feedback.php
+msgid "Give feedback on Optimizr"
+msgstr "Donner mon avis sur Optimizr"
+
+#: functions/feedback.php
+msgid "A problem, an idea, a question? Your message goes straight to the author of Optimizr, who reads every one."
+msgstr "Un problème, une idée, une question ? Votre message arrive directement chez l'auteur d'Optimizr, qui les lit tous."
+
+#: functions/feedback.php
+msgid "Your message is about"
+msgstr "Votre message concerne"
+
+#: functions/feedback.php
+msgid "Something is not working"
+msgstr "Quelque chose ne fonctionne pas"
+
+#: functions/feedback.php
+msgid "An idea or a suggestion"
+msgstr "Une idée ou une suggestion"
+
+#: functions/feedback.php
+msgid "A question"
+msgstr "Une question"
+
+#: functions/feedback.php
+msgid "Something else"
+msgstr "Autre chose"
+
+#: functions/feedback.php
+msgid "Message"
+msgstr "Message"
+
+#: functions/feedback.php
+msgid "What happened, what you expected, or what you would like to see in Optimizr…"
+msgstr "Ce qui s'est passé, ce que vous attendiez, ou ce que vous aimeriez voir dans Optimizr…"
+
+#: functions/feedback.php
+msgid "Email for the reply"
+msgstr "Email pour la réponse"
+
+#: functions/feedback.php
+msgid "Leave empty if you do not need an answer."
+msgstr "Laissez vide si vous n'attendez pas de réponse."
+
+#: functions/feedback.php
+msgid "Attach technical information"
+msgstr "Joindre les informations techniques"
+
+#. %s: email address that receives the feedback
+#: functions/feedback.php
+msgid "Sent by email to %s from this site's server. No password, setting or content of the site is sent."
+msgstr "Envoyé par email à %s depuis le serveur de ce site. Aucun mot de passe, réglage ni contenu du site n'est transmis."
+
+#: functions/feedback.php
+msgid "Send"
+msgstr "Envoyer"
+
+#: functions/feedback.php
+msgid "not installed"
+msgstr "non installé"
+
+#: functions/feedback.php
+msgid "Theme"
+msgstr "Thème"
+
+#: functions/feedback.php
+msgid "Language"
+msgstr "Langue"
+
+#: functions/feedback.php
+msgid "Type"
+msgstr "Type"
+
+#: functions/feedback.php
+msgid "Reply to"
+msgstr "Répondre à"
+
+#. 1: type of feedback, 2: site name
+#: functions/feedback.php
+msgid "[Optimizr] %1$s - %2$s"
+msgstr "[Optimizr] %1$s - %2$s"
+
+#: functions/feedback.php
+msgid "Feedback"
+msgstr "Retour"
+
+#: functions/feedback.php
+msgid "No reply address was given."
+msgstr "Aucune adresse de réponse n'a été indiquée."
+
+#: functions/feedback.php
+msgid "Thank you, your feedback has been sent."
+msgstr "Merci, votre retour a bien été envoyé."
+
+#: functions/feedback.php
+msgid "Your feedback was not sent: the message must be at least 10 characters long."
+msgstr "Votre retour n'a pas été envoyé : le message doit compter au moins 10 caractères."
+
+#: functions/feedback.php
+msgid "Your feedback was not sent: too many messages in the last hour. Try again later."
+msgstr "Votre retour n'a pas été envoyé : trop de messages dans la dernière heure. Réessayez plus tard."
+
+#. %s: email address that receives the feedback
+#: functions/feedback.php
+msgid "Your feedback could not be sent: this site cannot send emails. Check its email settings, or write to %s."
+msgstr "Votre retour n'a pas pu être envoyé : ce site n'arrive pas à envoyer d'emails. Vérifiez ses réglages d'envoi, ou écrivez à %s."
+
 #: functions/dashboard-widget.php
 msgid "No audit yet"
 msgstr "Aucun audit pour l'instant"

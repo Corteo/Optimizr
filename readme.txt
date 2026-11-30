@@ -4,7 +4,7 @@ Tags: seo, cookies, gdpr, security, cache
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 7.26.0
+Stable tag: 7.27.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -58,6 +58,7 @@ An "Optimizr" menu in the admin bar, on the site and in the dashboard, opens the
 
 * Email settings.
 * Settings export and import, setup wizard, choice of what is deleted when the plugin is uninstalled.
+* A "Give feedback" button to write to the plugin author from the settings page.
 
 == External services ==
 
@@ -68,6 +69,10 @@ The cookie module loads the services you configure (Google Analytics, Google Tag
 = Google PageSpeed Insights (Lighthouse audit) =
 
 The Audit tab uses the Google PageSpeed Insights API to run Lighthouse on a page of your site. Nothing is sent until an administrator clicks "Run the audit"; the plugin then sends the address of the page, the device (mobile or desktop), the admin language and the Google API key entered in the tab to `https://www.googleapis.com/pagespeedonline/v5/runPagespeed`. Google loads the page from its servers, like any visitor, and returns the report. Service provided by Google: [Terms of Service](https://developers.google.com/terms), [Privacy Policy](https://policies.google.com/privacy).
+
+= Feedback to the plugin author =
+
+The "Give feedback" button of the Optimizr settings page sends nothing by itself. When an administrator writes a message and clicks "Send", the site sends it by email (wp_mail(), through the site's own mail server) to hello@hapticstudio.fr, the address of Optimizr's author (Haptic, Alexandre Vergnaud). The email contains the chosen subject, the message, the reply address if the administrator leaves one, and, if the box stays ticked, the site address, the versions of Optimizr, Optimizr Pro, WordPress and PHP, the theme, the admin language and the active modules. No password, setting or site content is sent. Developers can change or empty the recipient with the HAPTIC_OPTIMIZR_FEEDBACK_EMAIL constant or the haptic_feedback_recipient filter (an empty address hides the button).
 
 == Installation ==
 
@@ -86,6 +91,9 @@ You choose when deactivating the plugin, or in the Tools tab. By default, settin
 When you turn it on, Optimizr writes wp-content/advanced-cache.php, adds define('WP_CACHE', true); to wp-config.php and stores pages in wp-content/cache/optimizr. The browser cache rules go into a "# BEGIN Optimizr Cache" block of .htaccess. All of this is removed when you turn the feature, the module or the plugin off. If another cache plugin is active, the page cache stays off.
 
 == Changelog ==
+
+= 7.27.0 =
+* New: a "Give feedback" button in the Optimizr settings header sends a message (problem, idea, question) to the plugin author by email, with optional technical information (site address, versions, theme, language, active modules) and an optional reply address. Nothing is sent until you click "Send".
 
 = 7.26.0 =
 * New: an "Optimizr" widget on the WordPress dashboard (Dashboard > Home): items to fix, latest Performance score, page cache and quick actions (open Optimizr, run an audit, clear the cache). Shown to administrators, on by default; it can be turned off in Optimizr > Tools, and each account can hide it in Screen Options. With Optimizr Pro, it also shows Google clicks and impressions, the Google rating and recent pages not found. Each account chooses its indicators and their order with "Customize" (drag and drop).

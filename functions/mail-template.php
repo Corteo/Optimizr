@@ -18,9 +18,10 @@ if (!defined('ABSPATH')) {
  * @param string          $subject Objet
  * @param array           $args    tone (ok, warn, bad), label, title, subtitle, paragraphs (string[]), code,
  *                                 details (libellé => valeur), action_text, action_url, note (encadré)
+ * @param string[]        $headers En-têtes supplémentaires (ex. « Reply-To: … »)
  * @return bool Envoi accepté par wp_mail()
  */
-function haptic_mail_send($to, $subject, array $args)
+function haptic_mail_send($to, $subject, array $args, array $headers = [])
 {
     $html = haptic_mail_html($args);
     $text = haptic_mail_text($args);
@@ -30,7 +31,7 @@ function haptic_mail_send($to, $subject, array $args)
         $phpmailer->AltBody = $text;
     };
     add_action('phpmailer_init', $alt);
-    $sent = wp_mail($to, $subject, $html, ['Content-Type: text/html; charset=UTF-8']);
+    $sent = wp_mail($to, $subject, $html, array_merge(['Content-Type: text/html; charset=UTF-8'], $headers));
     remove_action('phpmailer_init', $alt);
 
     return $sent;

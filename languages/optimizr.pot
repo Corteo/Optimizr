@@ -2,7 +2,7 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Optimizr 7.26.0\n"
+"Project-Id-Version: Optimizr 7.27.0\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -3993,6 +3993,117 @@ msgstr[1] ""
 #. 1: number of sites shown, 2: number of sites in the network
 #: functions/network.php
 msgid "The first %1$s sites of %2$s are shown."
+msgstr ""
+
+#: functions/feedback.php
+msgid "Give feedback"
+msgstr ""
+
+#: functions/feedback.php
+msgid "Give feedback on Optimizr"
+msgstr ""
+
+#: functions/feedback.php
+msgid "A problem, an idea, a question? Your message goes straight to the author of Optimizr, who reads every one."
+msgstr ""
+
+#: functions/feedback.php
+msgid "Your message is about"
+msgstr ""
+
+#: functions/feedback.php
+msgid "Something is not working"
+msgstr ""
+
+#: functions/feedback.php
+msgid "An idea or a suggestion"
+msgstr ""
+
+#: functions/feedback.php
+msgid "A question"
+msgstr ""
+
+#: functions/feedback.php
+msgid "Something else"
+msgstr ""
+
+#: functions/feedback.php
+msgid "Message"
+msgstr ""
+
+#: functions/feedback.php
+msgid "What happened, what you expected, or what you would like to see in Optimizr…"
+msgstr ""
+
+#: functions/feedback.php
+msgid "Email for the reply"
+msgstr ""
+
+#: functions/feedback.php
+msgid "Leave empty if you do not need an answer."
+msgstr ""
+
+#: functions/feedback.php
+msgid "Attach technical information"
+msgstr ""
+
+#. %s: email address that receives the feedback
+#: functions/feedback.php
+msgid "Sent by email to %s from this site's server. No password, setting or content of the site is sent."
+msgstr ""
+
+#: functions/feedback.php
+msgid "Send"
+msgstr ""
+
+#: functions/feedback.php
+msgid "not installed"
+msgstr ""
+
+#: functions/feedback.php
+msgid "Theme"
+msgstr ""
+
+#: functions/feedback.php
+msgid "Language"
+msgstr ""
+
+#: functions/feedback.php
+msgid "Type"
+msgstr ""
+
+#: functions/feedback.php
+msgid "Reply to"
+msgstr ""
+
+#. 1: type of feedback, 2: site name
+#: functions/feedback.php
+msgid "[Optimizr] %1$s - %2$s"
+msgstr ""
+
+#: functions/feedback.php
+msgid "Feedback"
+msgstr ""
+
+#: functions/feedback.php
+msgid "No reply address was given."
+msgstr ""
+
+#: functions/feedback.php
+msgid "Thank you, your feedback has been sent."
+msgstr ""
+
+#: functions/feedback.php
+msgid "Your feedback was not sent: the message must be at least 10 characters long."
+msgstr ""
+
+#: functions/feedback.php
+msgid "Your feedback was not sent: too many messages in the last hour. Try again later."
+msgstr ""
+
+#. %s: email address that receives the feedback
+#: functions/feedback.php
+msgid "Your feedback could not be sent: this site cannot send emails. Check its email settings, or write to %s."
 msgstr ""
 
 #: functions/dashboard-widget.php
