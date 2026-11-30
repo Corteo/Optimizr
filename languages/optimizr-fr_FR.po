@@ -4489,3 +4489,81 @@ msgid "and %s other"
 msgid_plural "and %s others"
 msgstr[0] "et %s autre"
 msgstr[1] "et %s autres"
+
+#. translators: %s: number of visits
+#: functions/tracking.php
+msgid "%s visit"
+msgid_plural "%s visits"
+msgstr[0] "%s visite"
+msgstr[1] "%s visites"
+
+#. translators: %s: name of the audience tool, e.g. "Google Analytics"
+#: functions/tracking.php
+msgid "Visits · %s"
+msgstr "Visites · %s"
+
+#: functions/tracking.php
+msgid "Visits"
+msgstr "Visites"
+
+#. translators: %s: number of visits
+#: functions/tracking.php
+msgid "<b>%s</b> visit"
+msgid_plural "<b>%s</b> visits"
+msgstr[0] "<b>%s</b> visite"
+msgstr[1] "<b>%s</b> visites"
+
+#. translators: %s: conversion rate, e.g. "4.2 %"
+#: functions/tracking.php
+msgid "conversion rate <b>%s</b>"
+msgstr "taux de conversion <b>%s</b>"
+
+#: functions/tracking.php
+#. translators: %s: number of thousands, on a chart axis (12 k = 12,000)
+msgctxt "thousands, on a chart axis"
+msgid "%s k"
+msgstr "%s k"
+
+#: functions/tracking.php
+msgid "the audience tool"
+msgstr "l'outil de mesure d'audience"
+
+#. translators: %s: name of the audience tool, e.g. "Google Analytics"
+#: functions/tracking.php
+msgid "Visits: counted by %s, for visitors who accepted cookies only. Conversion rate: conversions of these same visitors per 100 visits, current day left out."
+msgstr "Visites : comptées par %s, uniquement pour les visiteurs qui ont accepté les cookies. Taux de conversion : conversions de ces mêmes visiteurs pour 100 visites, hors jour en cours."
+
+#: functions/tracking.php
+msgid "Conversion rate"
+msgstr "Taux de conversion"
+
+#: functions/tracking.php
+msgid "Visits (count in progress)"
+msgstr "Visites (compte en cours)"
+
+#: functions/tracking.php
+msgid "Other sources"
+msgstr "Autres sources"
+
+#. translators: %s: name of the audience tool, e.g. "Google Analytics"
+#: functions/tracking.php
+msgid "Where visits came from · %s"
+msgstr "D'où venaient les visites · %s"
+
+#: functions/tracking.php
+msgid "Where visits came from"
+msgstr "D'où venaient les visites"
+
+#: functions/tracking.php
+msgid "Count in progress for the current day."
+msgstr "Compte en cours pour la journée d'aujourd'hui."
+
+#: functions/tracking.php
+msgctxt "conversion rate, column heading"
+msgid "Rate"
+msgstr "Taux"
+
+#: functions/tracking.php
+msgctxt "conversions, column heading"
+msgid "Conv."
+msgstr "Conv."

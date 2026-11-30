@@ -4477,3 +4477,81 @@ msgid "and %s other"
 msgid_plural "and %s others"
 msgstr[0] ""
 msgstr[1] ""
+
+#. translators: %s: number of visits
+#: functions/tracking.php
+msgid "%s visit"
+msgid_plural "%s visits"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: name of the audience tool, e.g. "Google Analytics"
+#: functions/tracking.php
+msgid "Visits · %s"
+msgstr ""
+
+#: functions/tracking.php
+msgid "Visits"
+msgstr ""
+
+#. translators: %s: number of visits
+#: functions/tracking.php
+msgid "<b>%s</b> visit"
+msgid_plural "<b>%s</b> visits"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: conversion rate, e.g. "4.2 %"
+#: functions/tracking.php
+msgid "conversion rate <b>%s</b>"
+msgstr ""
+
+#. translators: %s: number of thousands, on a chart axis (12 k = 12,000)
+#: functions/tracking.php
+msgctxt "thousands, on a chart axis"
+msgid "%s k"
+msgstr ""
+
+#: functions/tracking.php
+msgid "the audience tool"
+msgstr ""
+
+#. translators: %s: name of the audience tool, e.g. "Google Analytics"
+#: functions/tracking.php
+msgid "Visits: counted by %s, for visitors who accepted cookies only. Conversion rate: conversions of these same visitors per 100 visits, current day left out."
+msgstr ""
+
+#: functions/tracking.php
+msgid "Conversion rate"
+msgstr ""
+
+#: functions/tracking.php
+msgid "Visits (count in progress)"
+msgstr ""
+
+#: functions/tracking.php
+msgid "Other sources"
+msgstr ""
+
+#. translators: %s: name of the audience tool, e.g. "Google Analytics"
+#: functions/tracking.php
+msgid "Where visits came from · %s"
+msgstr ""
+
+#: functions/tracking.php
+msgid "Where visits came from"
+msgstr ""
+
+#: functions/tracking.php
+msgid "Count in progress for the current day."
+msgstr ""
+
+#: functions/tracking.php
+msgctxt "conversion rate, column heading"
+msgid "Rate"
+msgstr ""
+
+#: functions/tracking.php
+msgctxt "conversions, column heading"
+msgid "Conv."
+msgstr ""

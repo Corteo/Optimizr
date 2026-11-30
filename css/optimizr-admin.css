@@ -3803,10 +3803,22 @@
 /* Graphique */
 
 .optimizr-track__chart {
+    --track-axis: 22px;
     display: flex;
     flex-direction: column;
     gap: 10px;
     min-width: 0;
+}
+
+/* Avec la courbe des visites : même largeur d'axe pour les deux graphiques, qui partagent leurs colonnes */
+.optimizr-track__chart.has-visits {
+    --track-axis: 32px;
+}
+
+.optimizr-track__chart.has-visits .optimizr-track__axis {
+    flex: none;
+    width: var(--track-axis);
+    white-space: nowrap;
 }
 
 /* Légende : chaque famille est un filtre */
@@ -3852,7 +3864,7 @@
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    min-width: 22px;
+    min-width: var(--track-axis, 22px);
     padding-bottom: 6px;
     color: var(--o-muted);
     font-size: 11px;
@@ -3884,6 +3896,7 @@
 }
 
 .optimizr-track__bar:hover,
+.optimizr-track__bar.is-hover,
 .optimizr-track__bar:focus-visible {
     background: var(--o-border-soft);
 }
@@ -3924,17 +3937,133 @@
     background: var(--o-accent);
 }
 
+/* Visites : une courbe sous les barres, sur les mêmes colonnes, avec sa propre échelle */
+
+.optimizr-track__visits {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 4px;
+}
+
+.optimizr .optimizr-track__visits-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 2px 12px;
+    margin: 0;
+    padding-left: calc(var(--track-axis) + 8px);
+    color: var(--o-muted);
+    font-size: 12px;
+}
+
+.optimizr-track__visits-head b {
+    color: var(--o-text);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.optimizr-track__plot--visits {
+    flex: none;
+    height: 56px;
+    min-height: 0;
+}
+
+.optimizr-track__plot--visits .optimizr-track__axis {
+    padding-bottom: 0;
+}
+
+.optimizr-track__line {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    border-bottom: 1px solid var(--o-border);
+}
+
+.optimizr-track__line svg {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+.optimizr-track__line polygon {
+    fill: var(--o-border-soft);
+}
+
+.optimizr-track__line polyline {
+    fill: none;
+    stroke: var(--o-muted);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+}
+
+/* Une colonne par barre : au survol de l'une ou de l'autre, un repère et le point du jour */
+.optimizr-track__line-cols {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    gap: 3px;
+}
+
+.optimizr-track__line-cols span {
+    position: relative;
+    flex: 1;
+    min-width: 2px;
+    cursor: pointer;
+}
+
+.optimizr-track__line-cols span::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 1px;
+    background: var(--o-border);
+    opacity: 0;
+}
+
+.optimizr-track__line-cols i {
+    position: absolute;
+    left: 50%;
+    box-sizing: border-box;
+    margin: 0 0 -4px -4px;
+    border: 2px solid var(--o-surface);
+    border-radius: 50%;
+    background: var(--o-text);
+    opacity: 0;
+}
+
+.optimizr-track__line-cols .is-hover::before,
+.optimizr-track__line-cols .is-open::before,
+.optimizr-track__line-cols .is-hover i,
+.optimizr-track__line-cols .is-open i {
+    opacity: 1;
+}
+
+.optimizr-track__line-cols .is-open i {
+    background: var(--o-accent);
+}
+
 .optimizr-track__dates {
     display: flex;
     justify-content: space-between;
-    padding-left: 30px;
+    padding-left: calc(var(--track-axis) + 8px);
     color: var(--o-muted);
     font-size: 11px;
 }
 
 .optimizr .optimizr-track__hint {
     margin: 0;
-    padding-left: 30px;
+    padding-left: calc(var(--track-axis) + 8px);
     color: var(--o-muted);
     font-size: 12px;
 }
@@ -4218,7 +4347,9 @@ a.optimizr-track__day-btn:focus {
     text-transform: uppercase;
 }
 
-.optimizr .optimizr-track__day-facts + .optimizr-track__day-label {
+.optimizr .optimizr-track__day-facts + .optimizr-track__day-label,
+.optimizr .optimizr-track__day-empty + .optimizr-track__day-label,
+.optimizr .optimizr-track__note + .optimizr-track__day-label {
     margin-top: 18px;
 }
 
@@ -4570,6 +4701,40 @@ a.optimizr-track__day-btn:focus {
 
 .optimizr-track__pagecount .optimizr-track__trend {
     font-size: 12px;
+}
+
+/* Avec des visites : colonnes Visites, Taux et Conversions, alignées sous leur en-tête */
+
+.optimizr .optimizr-track__pages-head {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin: 0 0 10px;
+    color: var(--o-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+.optimizr-track__pages-head span,
+.optimizr-track__pagecol,
+.optimizr-track__pages.has-visits .optimizr-track__pagecount b {
+    flex: none;
+    width: 52px;
+    text-align: right;
+}
+
+.optimizr-track__pagecol {
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+    .optimizr-track__pagecol--visits {
+        display: none;
+    }
 }
 
 /* Jours de la semaine */

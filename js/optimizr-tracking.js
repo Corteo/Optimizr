@@ -34,7 +34,9 @@
         if (!data) {
             return;
         }
+        mark(false);
         shown = bar;
+        mark(true);
         tip.innerHTML = data.innerHTML;
         tip.hidden = false;
 
@@ -59,12 +61,37 @@
     }
 
     function hideTip() {
+        mark(false);
         shown = null;
         tip.hidden = true;
     }
 
+    function allBars() {
+        return Array.prototype.slice.call(root.querySelectorAll('.optimizr-track__bar'));
+    }
+
+    // Barre survolée et colonne de la courbe des visites : marquées ensemble
+    function mark(on) {
+        if (!shown) {
+            return;
+        }
+        var column = root.querySelector('[data-track-col="' + allBars().indexOf(shown) + '"]');
+        shown.classList.toggle('is-hover', on);
+        if (column) {
+            column.classList.toggle('is-hover', on);
+        }
+    }
+
+    // La barre visée : elle-même, ou celle de la colonne survolée dans la courbe des visites
     function barOf(target) {
-        return target && target.closest ? target.closest('.optimizr-track__bar') : null;
+        if (!target || !target.closest) {
+            return null;
+        }
+        var column = target.closest('[data-track-col]');
+        if (column) {
+            return allBars()[parseInt(column.getAttribute('data-track-col'), 10)] || null;
+        }
+        return target.closest('.optimizr-track__bar');
     }
 
     root.addEventListener('pointerover', function (event) {
@@ -211,7 +238,9 @@
     }
 
     root.addEventListener('click', function (event) {
-        var link = event.target.closest ? event.target.closest('a[data-track-nav]') : null;
+        // Une colonne de la courbe des visites ouvre le détail, comme sa barre
+        var column = event.target.closest ? event.target.closest('[data-track-col]') : null;
+        var link = column ? barOf(column) : (event.target.closest ? event.target.closest('a[data-track-nav]') : null);
         if (!link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
             return;
         }
