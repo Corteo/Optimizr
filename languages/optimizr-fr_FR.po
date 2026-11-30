@@ -4216,3 +4216,145 @@ msgstr "Rétablir par défaut"
 #: functions/dashboard-widget.php
 msgid "Choose the indicators"
 msgstr "Choisir les indicateurs"
+
+#. translators: date format of a day in the tracking chart, see https://www.php.net/manual/datetime.format.php
+#: functions/tracking.php
+msgid "l, F j"
+msgstr "l j F"
+
+#. translators: 1: first day of the week, 2: last day of the week
+#: functions/tracking.php
+msgid "Week of %1$s to %2$s"
+msgstr "Semaine du %1$s au %2$s"
+
+#: functions/tracking.php
+msgid "Filtered on"
+msgstr "Filtré sur"
+
+#. translators: %s: value of the filter, e.g. "Contacts" or "/contact"
+#: functions/tracking.php
+msgid "Remove the filter: %s"
+msgstr "Retirer le filtre : %s"
+
+#: functions/tracking.php
+msgid "Show everything"
+msgstr "Tout afficher"
+
+#. translators: %s: number of conversions
+#: functions/tracking.php
+msgid "%s conversion"
+msgid_plural "%s conversions"
+msgstr[0] "%s conversion"
+msgstr[1] "%s conversions"
+
+#: functions/tracking.php
+msgid "Click a bar to see its details. Click a family, an action or a page to filter."
+msgstr "Cliquez sur une barre pour voir son détail. Cliquez sur une famille, une action ou une page pour filtrer."
+
+#. translators: %s: signed percentage, e.g. "+40 %"
+#: functions/tracking.php
+msgid "%s compared with the average"
+msgstr "%s par rapport à la moyenne"
+
+#: functions/tracking.php
+msgid "No conversion"
+msgstr "Aucune conversion"
+
+#: functions/tracking.php
+msgid "Other actions"
+msgstr "Autres actions"
+
+#: functions/tracking.php
+msgid "Seen by Google"
+msgstr "Vues par Google"
+
+#: functions/tracking.php
+msgid "Not seen by Google"
+msgstr "Non vues par Google"
+
+#: functions/tracking.php
+msgid "Click to see the details"
+msgstr "Cliquer pour voir le détail"
+
+#: functions/tracking.php
+msgid "Previous week"
+msgstr "Semaine précédente"
+
+#: functions/tracking.php
+msgid "Previous day"
+msgstr "Jour précédent"
+
+#: functions/tracking.php
+msgid "Next week"
+msgstr "Semaine suivante"
+
+#: functions/tracking.php
+msgid "Next day"
+msgstr "Jour suivant"
+
+#: functions/tracking.php
+msgid "Close the details"
+msgstr "Fermer le détail"
+
+#: functions/tracking.php
+msgid "By action"
+msgstr "Par action"
+
+#: functions/tracking.php
+msgid "By page"
+msgstr "Par page"
+
+#: functions/tracking.php
+msgid "By day"
+msgstr "Par jour"
+
+#: functions/tracking.php
+msgid "Nothing was counted that week."
+msgstr "Rien n’a été compté cette semaine-là."
+
+#: functions/tracking.php
+msgid "Nothing was counted that day."
+msgstr "Rien n’a été compté ce jour-là."
+
+#. translators: %s: number of pages
+#: functions/tracking.php
+msgid "and %s other page"
+msgid_plural "and %s other pages"
+msgstr[0] "et %s autre page"
+msgstr[1] "et %s autres pages"
+
+#: functions/tracking.php
+msgid "Benchmarks"
+msgstr "Repères"
+
+#: functions/tracking.php
+msgid "Average over the period"
+msgstr "Moyenne de la période"
+
+#. translators: %s: average number of conversions
+#: functions/tracking.php
+msgid "%s a week"
+msgstr "%s par semaine"
+
+#. translators: %s: average number of conversions
+#: functions/tracking.php
+msgid "%s a day"
+msgstr "%s par jour"
+
+#: functions/tracking.php
+msgid "Same day, week before"
+msgstr "Même jour, semaine précédente"
+
+#. translators: %s: path of a page, e.g. "/contact"
+#: functions/tracking.php
+msgid "Figures for the page %s only."
+msgstr "Chiffres de la page %s seulement."
+
+#: functions/tracking.php
+msgid "No conversion matches this filter over the period."
+msgstr "Aucune conversion ne correspond à ce filtre sur la période."
+
+#. translators: %s: path of a page, e.g. "/contact"
+#: functions/tracking.php
+msgid "Open the page %s in a new tab"
+msgstr "Ouvrir la page %s dans un nouvel onglet"

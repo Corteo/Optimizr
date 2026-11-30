@@ -4,6 +4,30 @@ Toutes les évolutions notables d'Optimizr sont consignées ici.
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et la numérotation suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
+## [7.29.0] - 2026-11-30
+
+Le graphique de l'onglet Suivi devient le point d'entrée du détail. Aucune nouvelle donnée n'est collectée : tout vient des comptes déjà enregistrés (jour, action, page, accord du visiteur).
+
+### Ajouté
+- **Infobulle au survol d'une barre** (ou au clavier : Tab amène au graphique, les flèches gauche et droite passent d'une barre à l'autre, Entrée ouvre le détail) : la date en toutes lettres, le nombre de conversions, l'écart avec la moyenne de la période (« +40 % par rapport à la moyenne »), les cinq premières actions du jour avec la couleur de leur famille, les ventes et les conversions que Google ne voit pas. Elle se place à côté de la barre, sans la cacher ni sortir de l'écran.
+- **Clic sur une barre : le détail du jour**, sous le graphique. Sur 90 jours, une barre vaut une semaine et le détail est celui de la semaine, avec le compte de chacun de ses jours.
+  - « Par action » : chaque action vue ce jour-là et son nombre.
+  - « Par page » : les huit premières pages où ces actions ont eu lieu.
+  - « Repères » : la moyenne de la période, le même jour de la semaine précédente, les conversions vues et non vues par Google, les ventes.
+  - Deux flèches passent au jour précédent et au jour suivant ; la croix, ou un second clic sur la barre, referme le détail. La barre ouverte reste en couleur, les autres s'effacent.
+- **Clic sur une valeur : un filtre.** Une famille (légende du graphique, tuiles de la synthèse, titres du tableau), une action (tableau, détail du jour) ou une page (« Pages qui convertissent », détail du jour) filtre l'onglet : le total, son évolution, le graphique, la part sans consentement et le détail du jour ne comptent plus que cette valeur.
+  - Les filtres se cumulent : une famille ou une action, plus une page (par exemple « Contacts » sur `/contact/`). Ils apparaissent en étiquettes au-dessus de la synthèse ; un clic sur une étiquette, ou un second clic sur la valeur, retire le filtre, et « Tout afficher » les retire tous.
+  - Le tableau des actions et la liste des pages restent complets pour pouvoir changer de filtre : la ligne choisie est mise en avant. Avec un filtre de page, le tableau donne les chiffres de cette page ; avec un filtre d'action, la liste donne les pages de cette action.
+  - Filtrer sur « Ajout au panier » ou « Commande commencée » affiche ces étapes, qui restent hors du total sans filtre.
+  - Les points à vérifier, la carte Boutique et les cartes d'Optimizr Pro restent calculés sur tout le site.
+- **La vue tient dans l'adresse** (`day`, `family`, `act`, `path`, en plus de `days`) : elle se garde en favori, se partage, et le bouton « Précédent » du navigateur revient à la vue d'avant. Les liens marchent sans JavaScript ; avec, `js/optimizr-tracking.js` ne remplace que le contenu de l'onglet, sans recharger la page ni perdre la position de défilement.
+- Nouvelles fonctions (`functions/tracking.php`) : `haptic_tracking_current_view()`, `haptic_tracking_url()`, `haptic_tracking_toggle()`, `haptic_tracking_matches()`, `haptic_tracking_bars()`, `haptic_tracking_bar_detail()`, `haptic_tracking_bar_label()`, `haptic_tracking_bar_gap()`.
+
+### Modifié
+- `haptic_tracking_report()` accepte une vue en deuxième argument (filtres), `haptic_tracking_daily()` un chemin de page et `haptic_tracking_pages()` une vue. Sans ces arguments, leur résultat est le même qu'avant.
+- Dans « Pages qui convertissent », le chemin de la page filtre l'onglet ; la flèche à côté ouvre la page dans un nouvel onglet, comme le faisait le chemin.
+- Les actions `haptic_tracking_main` et `haptic_tracking_aside` reçoivent toujours le rapport de tout le site, même quand l'onglet est filtré.
+
 ## [7.27.0] - 2026-11-30
 
 ### Ajouté

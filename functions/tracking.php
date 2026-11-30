@@ -17,6 +17,12 @@ if (!defined('ABSPATH')) {
  * voit pas (visiteurs qui ont refusé les cookies), les conversions par action, les points à vérifier (formulaire
  * qui ne reçoit plus rien, action jamais vue, paniers abandonnés), les pages qui convertissent et la boutique.
  * Optimizr Pro y ajoute les sources de visiteurs (action haptic_tracking_main).
+ *
+ * Le graphique sert de point d'entrée au détail (7.29.0) : une infobulle au survol d'une barre, un clic sur une
+ * barre pour ouvrir le détail du jour (de la semaine sur 90 jours), un clic sur une famille, une action ou une page
+ * pour filtrer l'onglet. La vue tient dans l'adresse (paramètres day, family, act et path, voir
+ * haptic_tracking_current_view()) : elle marche sans JavaScript, se partage et suit le bouton « Précédent ».
+ * js/optimizr-tracking.js affiche l'infobulle et remplace le contenu de l'onglet sans recharger la page.
  */
 
 const HAPTIC_TRACKING_DB_VERSION = '1';
@@ -168,23 +174,35 @@ function haptic_tracking_is_step($action)
 }
 
 /**
- * Comptes par jour et par action entre deux dates (incluses).
+ * Comptes par jour et par action entre deux dates (incluses), sur tout le site ou sur une seule page.
  *
+ * @param string $page chemin d'une page (filtre de l'onglet), ou chaîne vide pour toutes les pages
  * @return array<string, array<string, array{hits:int, seen:int, hidden:int, value:float}>> [action][jour]
  */
-function haptic_tracking_daily($start, $end)
+function haptic_tracking_daily($start, $end, $page = '')
 {
     global $wpdb;
     if (get_option('haptic_tracking_db') !== HAPTIC_TRACKING_DB_VERSION) {
         return [];
     }
-    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- lecture de la table propre au plugin, à l'affichage de l'onglet
-    $rows = $wpdb->get_results($wpdb->prepare(
-        'SELECT day, action, consent, SUM(hits) AS hits, SUM(value) AS value FROM %i WHERE day BETWEEN %s AND %s GROUP BY day, action, consent',
-        haptic_tracking_table(),
-        $start,
-        $end
-    ), ARRAY_A);
+    if ($page !== '') {
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- lecture de la table propre au plugin, à l'affichage de l'onglet
+        $rows = $wpdb->get_results($wpdb->prepare(
+            'SELECT day, action, consent, SUM(hits) AS hits, SUM(value) AS value FROM %i WHERE day BETWEEN %s AND %s AND page = %s GROUP BY day, action, consent',
+            haptic_tracking_table(),
+            $start,
+            $end,
+            $page
+        ), ARRAY_A);
+    } else {
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- lecture de la table propre au plugin, à l'affichage de l'onglet
+        $rows = $wpdb->get_results($wpdb->prepare(
+            'SELECT day, action, consent, SUM(hits) AS hits, SUM(value) AS value FROM %i WHERE day BETWEEN %s AND %s GROUP BY day, action, consent',
+            haptic_tracking_table(),
+            $start,
+            $end
+        ), ARRAY_A);
+    }
     $data = [];
     foreach ((array) $rows as $row) {
         $cell = &$data[$row['action']][$row['day']];
@@ -201,8 +219,12 @@ function haptic_tracking_daily($start, $end)
     return $data;
 }
 
-/** Pages qui convertissent le plus sur la période (hors étapes d'achat) : [page => [groupe => nombre]]. */
-function haptic_tracking_pages($start, $end, $limit = 6)
+/**
+ * Pages qui convertissent le plus sur la période : [page => [groupe => nombre]].
+ * Sans filtre, les étapes d'achat ne comptent pas. Le filtre de famille ou d'action de $view s'applique ; celui de
+ * page non (la liste sert à le choisir), mais la page filtrée reste affichée même hors des $limit premières.
+ */
+function haptic_tracking_pages($start, $end, $limit = 6, array $view = [])
 {
     global $wpdb;
     if (get_option('haptic_tracking_db') !== HAPTIC_TRACKING_DB_VERSION) {
@@ -210,20 +232,28 @@ function haptic_tracking_pages($start, $end, $limit = 6)
     }
     // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- lecture de la table propre au plugin, à l'affichage de l'onglet
     $rows = $wpdb->get_results($wpdb->prepare(
-        "SELECT page, action, SUM(hits) AS hits FROM %i WHERE day BETWEEN %s AND %s AND action NOT IN ('add_to_cart', 'begin_checkout') GROUP BY page, action",
+        'SELECT page, action, SUM(hits) AS hits FROM %i WHERE day BETWEEN %s AND %s GROUP BY page, action',
         haptic_tracking_table(),
         $start,
         $end
     ), ARRAY_A);
     $pages = [];
     foreach ((array) $rows as $row) {
+        if (!haptic_tracking_matches($row['action'], $view)) {
+            continue;
+        }
         $group = haptic_tracking_action_group($row['action']);
         $pages[$row['page']][$group] = ($pages[$row['page']][$group] ?? 0) + (int) $row['hits'];
     }
     uasort($pages, function ($a, $b) {
         return array_sum($b) <=> array_sum($a);
     });
-    return array_slice($pages, 0, $limit, true);
+    $top = array_slice($pages, 0, $limit, true);
+    $selected = (string) ($view['path'] ?? '');
+    if ($selected !== '' && !isset($top[$selected]) && isset($pages[$selected])) {
+        $top[$selected] = $pages[$selected];
+    }
+    return $top;
 }
 
 /** Périodes proposées (jours). */
@@ -237,6 +267,162 @@ function haptic_tracking_current_days()
     // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- période affichée, lecture seule
     $days = isset($_GET['days']) ? absint($_GET['days']) : 30;
     return in_array($days, haptic_tracking_periods(), true) ? $days : 30;
+}
+
+/* ---------- Vue de l'onglet : filtres et barre ouverte ---------- */
+
+/**
+ * Vue demandée dans l'adresse de l'onglet, vérifiée : 'family' (famille d'actions), 'act' (une action, qui prend le
+ * pas sur la famille), 'path' (page) et 'day' (premier jour de la barre ouverte ; l'affichage vérifie qu'il
+ * correspond à une barre de la période).
+ */
+function haptic_tracking_current_view()
+{
+    $view = ['family' => '', 'act' => '', 'path' => '', 'day' => ''];
+    // phpcs:disable WordPress.Security.NonceVerification.Recommended -- vue affichée, lecture seule
+    $act = isset($_GET['act']) ? sanitize_key(wp_unslash($_GET['act'])) : '';
+    $family = isset($_GET['family']) ? sanitize_key(wp_unslash($_GET['family'])) : '';
+    $path = isset($_GET['path']) ? sanitize_text_field(wp_unslash($_GET['path'])) : '';
+    $day = isset($_GET['day']) ? sanitize_text_field(wp_unslash($_GET['day'])) : '';
+    // phpcs:enable WordPress.Security.NonceVerification.Recommended
+    if ($act !== '' && isset(haptic_conversion_actions()[$act])) {
+        $view['act'] = $act;
+    } elseif ($family !== '' && isset(haptic_tracking_groups()[$family])) {
+        $view['family'] = $family;
+    }
+    if ($path !== '' && $path[0] === '/') {
+        $view['path'] = function_exists('mb_substr') ? mb_substr($path, 0, 190) : substr($path, 0, 190);
+    }
+    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $day)) {
+        $view['day'] = $day;
+    }
+    return $view;
+}
+
+/**
+ * Adresse de l'onglet pour une vue. $change remplace des éléments de $view (chaîne vide : élément retiré) ; sa clé
+ * 'days' change la période. Choisir une action retire le filtre de famille, et inversement.
+ */
+function haptic_tracking_url($days, array $view, array $change = [])
+{
+    if (!empty($change['act'])) {
+        $change['family'] = '';
+    } elseif (!empty($change['family'])) {
+        $change['act'] = '';
+    }
+    $args = [];
+    foreach (array_merge(['days' => $days], $view, $change) as $key => $value) {
+        if ((string) $value !== '') {
+            $args[$key] = rawurlencode((string) $value);
+        }
+    }
+    return add_query_arg($args, haptic_admin_tab_url('tracking'));
+}
+
+/** Changement de vue qui pose un filtre, ou le retire s'il est déjà posé (deuxième clic sur la même valeur). */
+function haptic_tracking_toggle(array $view, $key, $value)
+{
+    return [$key => ($view[$key] ?? '') === $value ? '' : $value];
+}
+
+/**
+ * L'action entre-t-elle dans le total de la vue ? Sans filtre : toutes, sauf les étapes d'achat. Avec une famille :
+ * les siennes, sauf les étapes. Avec une action : elle seule, étape comprise.
+ */
+function haptic_tracking_matches($action, array $view)
+{
+    if (!empty($view['act'])) {
+        return $action === $view['act'];
+    }
+    if (haptic_tracking_is_step($action)) {
+        return false;
+    }
+    return empty($view['family']) || haptic_tracking_action_group($action) === $view['family'];
+}
+
+/**
+ * Barres du graphique : une par jour, une par semaine au-delà de 30 jours. Chaque barre porte ses jours, son total
+ * et son détail (par famille, par action, accord des visiteurs, ventes), filtres de la vue appliqués.
+ */
+function haptic_tracking_bars(array $report)
+{
+    $bars = [];
+    foreach (array_chunk($report['current'], $report['days'] > 30 ? 7 : 1) as $bucket) {
+        $bar = ['day' => $bucket[0], 'days' => $bucket, 'total' => 0, 'groups' => [], 'actions' => [], 'seen' => 0, 'hidden' => 0, 'revenue' => 0.0];
+        foreach ($report['rows'] as $action => $row) {
+            $by_day = $report['data'][$action] ?? [];
+            $hits = $row['match'] ? haptic_tracking_sum($by_day, $bucket) : 0;
+            if (!$hits) {
+                continue;
+            }
+            $bar['total'] += $hits;
+            $bar['groups'][$row['group']] = ($bar['groups'][$row['group']] ?? 0) + $hits;
+            $bar['actions'][$action] = $hits;
+            $bar['seen'] += haptic_tracking_sum($by_day, $bucket, 'seen');
+            $bar['hidden'] += haptic_tracking_sum($by_day, $bucket, 'hidden');
+            if ($action === 'purchase') {
+                $bar['revenue'] += (float) haptic_tracking_sum($by_day, $bucket, 'value');
+            }
+        }
+        arsort($bar['actions']);
+        $bars[] = $bar;
+    }
+    return $bars;
+}
+
+/**
+ * Détail d'une barre du graphique, lu à son ouverture : nombre par action (filtre de page appliqué) et par page
+ * (tous les filtres appliqués), du plus grand au plus petit.
+ *
+ * @return array{actions: array<string, int>, pages: array<string, int>}
+ */
+function haptic_tracking_bar_detail(array $bar, array $report)
+{
+    global $wpdb;
+    $detail = ['actions' => [], 'pages' => []];
+    if (get_option('haptic_tracking_db') !== HAPTIC_TRACKING_DB_VERSION) {
+        return $detail;
+    }
+    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- lecture de la table propre au plugin, à l'affichage de l'onglet
+    $rows = $wpdb->get_results($wpdb->prepare(
+        'SELECT action, page, SUM(hits) AS hits FROM %i WHERE day BETWEEN %s AND %s GROUP BY action, page',
+        haptic_tracking_table(),
+        $bar['days'][0],
+        end($bar['days'])
+    ), ARRAY_A);
+    $path = $report['view']['path'];
+    foreach ((array) $rows as $row) {
+        $action = $row['action'];
+        if (!isset($report['rows'][$action]) || ($path !== '' && $row['page'] !== $path)) {
+            continue;
+        }
+        $detail['actions'][$action] = ($detail['actions'][$action] ?? 0) + (int) $row['hits'];
+        if ($report['rows'][$action]['match']) {
+            $detail['pages'][$row['page']] = ($detail['pages'][$row['page']] ?? 0) + (int) $row['hits'];
+        }
+    }
+    arsort($detail['actions']);
+    arsort($detail['pages']);
+    return $detail;
+}
+
+/** Nom d'une barre : le jour en toutes lettres, ou la semaine avec son premier et son dernier jour. */
+function haptic_tracking_bar_label(array $bar)
+{
+    if (count($bar['days']) === 1) {
+        /* translators: date format of a day in the tracking chart, see https://www.php.net/manual/datetime.format.php */
+        return date_i18n(__('l, F j', 'optimizr'), strtotime($bar['day']));
+    }
+    $format = __('M j', 'optimizr');
+    /* translators: 1: first day of the week, 2: last day of the week */
+    return sprintf(__('Week of %1$s to %2$s', 'optimizr'), date_i18n($format, strtotime($bar['day'])), date_i18n($format, strtotime(end($bar['days']))));
+}
+
+/** Écart d'une barre avec la moyenne des barres de la période, en pourcentage, ou null sans moyenne. */
+function haptic_tracking_bar_gap(array $bar, array $bars)
+{
+    $average = array_sum(array_column($bars, 'total')) / max(1, count($bars));
+    return $average > 0 ? (int) round(($bar['total'] - $average) / $average * 100) : null;
 }
 
 /** Liste des jours (Y-m-d) de $from jours avant aujourd'hui (exclu) à aujourd'hui moins $to. */
@@ -263,15 +449,22 @@ function haptic_tracking_sum(array $by_day, array $days, $field = 'hits')
 /**
  * Données de l'onglet pour une période.
  *
+ * Avec des filtres ($view, voir haptic_tracking_current_view()) : le filtre de page limite toutes les lectures à
+ * cette page ; celui de famille ou d'action limite le total, l'évolution et la part sans consentement (lignes dont
+ * 'match' est vrai), pas le compte de chaque action ni de chaque famille, qui servent à le choisir. Les points à
+ * vérifier ne se calculent que sans filtre : 'alerts' est alors vide.
+ *
  * @return array
  */
-function haptic_tracking_report($days)
+function haptic_tracking_report($days, array $view = [])
 {
+    $view = array_merge(['family' => '', 'act' => '', 'path' => '', 'day' => ''], $view);
+    $filtered = $view['family'] !== '' || $view['act'] !== '' || $view['path'] !== '';
     $current = haptic_tracking_day_list($days);
     $previous = haptic_tracking_day_list($days, $days);
     // Assez d'historique pour repérer une action qui s'est arrêtée (28 jours avant son dernier compte)
     $history = haptic_tracking_day_list(max($days * 2, 60));
-    $data = haptic_tracking_daily($history[0], end($current));
+    $data = haptic_tracking_daily($history[0], end($current), $view['path']);
 
     // Pas de comparaison avec une période où Optimizr ne comptait pas encore (évolution trompeuse)
     $comparable = (string) get_option('haptic_tracking_since', '') !== '' && get_option('haptic_tracking_since') <= $previous[0];
@@ -279,7 +472,7 @@ function haptic_tracking_report($days)
     $settings = haptic_conversions_settings();
     $actions = haptic_conversion_actions();
     $report = [
-        'days' => $days, 'current' => $current, 'data' => $data,
+        'days' => $days, 'current' => $current, 'data' => $data, 'view' => $view, 'filtered' => $filtered,
         'total' => 0, 'previous' => 0, 'groups' => array_fill_keys(array_keys(haptic_tracking_groups()), 0),
         'seen' => 0, 'hidden' => 0, 'revenue' => 0.0, 'orders' => 0, 'rows' => [],
     ];
@@ -297,26 +490,29 @@ function haptic_tracking_report($days)
         }
         $report['rows'][$key] = [
             'title' => $action[0], 'group' => haptic_tracking_action_group($key), 'tracked' => $tracked,
+            'match' => haptic_tracking_matches($key, $view),
             'count' => $count, 'previous' => $before, 'last' => $last,
             'series' => array_map(function ($day) use ($by_day) {
                 return (int) ($by_day[$day]['hits'] ?? 0);
             }, $current),
         ];
-        if (haptic_tracking_is_step($key)) {
+        if (!haptic_tracking_is_step($key)) {
+            $report['groups'][$report['rows'][$key]['group']] += $count;
+            if ($key === 'purchase') {
+                $report['revenue'] = (float) haptic_tracking_sum($by_day, $current, 'value');
+                $report['orders'] = $count;
+            }
+        }
+        if (!$report['rows'][$key]['match']) {
             continue;
         }
         $report['total'] += $count;
         $report['previous'] += $before;
-        $report['groups'][$report['rows'][$key]['group']] += $count;
         $report['seen'] += haptic_tracking_sum($by_day, $current, 'seen');
         $report['hidden'] += haptic_tracking_sum($by_day, $current, 'hidden');
-        if ($key === 'purchase') {
-            $report['revenue'] = (float) haptic_tracking_sum($by_day, $current, 'value');
-            $report['orders'] = $count;
-        }
     }
-    $report['pages'] = haptic_tracking_pages($current[0], end($current));
-    $report['alerts'] = haptic_tracking_alerts($report, $history);
+    $report['pages'] = haptic_tracking_pages($current[0], end($current), 6, $view);
+    $report['alerts'] = $filtered ? [] : haptic_tracking_alerts($report, $history);
     return $report;
 }
 
@@ -395,6 +591,15 @@ add_filter('haptic_admin_tabs', function ($tabs) {
     ]);
 }, 5);
 
+// Infobulle du graphique et changement de vue sans recharger la page
+add_action('admin_enqueue_scripts', function ($hook) {
+    if ($hook !== HAPTIC_OPTIMIZR_ADMIN_HOOK || haptic_current_tab() !== 'tracking') {
+        return;
+    }
+    $js = HAPTIC_OPTIMIZR_PATH . 'js/optimizr-tracking.js';
+    wp_enqueue_script('optimizr-tracking', HAPTIC_OPTIMIZR_URL . 'js/optimizr-tracking.js', [], filemtime($js), true);
+});
+
 /** Évolution en pourcentage, ou null sans point de comparaison. */
 function haptic_tracking_delta($now, $before)
 {
@@ -459,11 +664,24 @@ function haptic_tracking_sparkline(array $values, $color)
 function haptic_render_tracking_tab()
 {
     $days = haptic_tracking_current_days();
-    $report = haptic_tracking_report($days);
+    $view = haptic_tracking_current_view();
+    // Points à vérifier, boutique et cartes d'Optimizr Pro : toujours sur tout le site, sans filtre
+    $base = haptic_tracking_report($days);
+    $report = haptic_tracking_report($days, $view);
+    if ($report['filtered']) {
+        $report['alerts'] = $base['alerts'];
+    }
+    $bars = haptic_tracking_bars($report);
+    // Barre ouverte : son premier jour doit être celui d'une barre de la période affichée
+    $open = array_search($view['day'], array_column($bars, 'day'), true);
+    if ($open === false) {
+        $open = null;
+        $view['day'] = '';
+        $report['view'] = $view;
+    }
     $groups = haptic_tracking_groups();
     $woo = class_exists('WooCommerce');
     $measured = haptic_cookie_service_id('google_analytics') !== '' || haptic_cookie_service_id('google_tags') !== '';
-    $tab_url = haptic_admin_tab_url('tracking');
     ?>
     <div class="optimizr-track">
         <div class="optimizr-track__head">
@@ -474,7 +692,7 @@ function haptic_render_tracking_tab()
             <div class="optimizr-track__actions">
                 <nav class="optimizr-track__periods" aria-label="<?php esc_attr_e('Period', 'optimizr'); ?>">
                     <?php foreach (haptic_tracking_periods() as $period) : ?>
-                        <a href="<?php echo esc_url(add_query_arg('days', $period, $tab_url)); ?>"<?php echo $period === $days ? ' aria-current="true"' : ''; ?>><?php
+                        <a href="<?php echo esc_url(haptic_tracking_url($period, $view, ['day' => ''])); ?>" data-track-nav="days:<?php echo esc_attr($period); ?>"<?php echo $period === $days ? ' aria-current="true"' : ''; ?>><?php
                             /* translators: %d: number of days */
                             echo esc_html(sprintf(__('%d days', 'optimizr'), $period));
                         ?></a>
@@ -484,7 +702,9 @@ function haptic_render_tracking_tab()
             </div>
         </div>
 
-        <?php haptic_render_tracking_hero($report, $groups, $woo, $measured); ?>
+        <?php haptic_render_tracking_filters($report, $groups); ?>
+
+        <?php haptic_render_tracking_hero($report, $groups, $woo, $measured, $bars, $open); ?>
 
         <div class="optimizr-track__grid">
             <div class="optimizr-track__col">
@@ -492,7 +712,7 @@ function haptic_render_tracking_tab()
                 <?php haptic_render_tracking_pages($report, $groups); ?>
                 <?php
                 // Optimizr Pro : sources de visiteurs (Google Analytics 4)
-                do_action('haptic_tracking_main', $days, $report);
+                do_action('haptic_tracking_main', $days, $base);
                 if (!haptic_is_pro()) :
                     ?>
                     <section class="optimizr-card optimizr-track__upsell">
@@ -509,22 +729,63 @@ function haptic_render_tracking_tab()
                 <?php endif; ?>
             </div>
             <div class="optimizr-track__col">
-                <?php haptic_render_tracking_alerts($report); ?>
-                <?php if ($woo && !empty($report['rows']['purchase'])) {
-                    haptic_render_tracking_shop($report);
+                <?php haptic_render_tracking_alerts($base); ?>
+                <?php if ($woo && !empty($base['rows']['purchase'])) {
+                    haptic_render_tracking_shop($base);
                 } ?>
-                <?php do_action('haptic_tracking_aside', $days, $report); ?>
+                <?php do_action('haptic_tracking_aside', $days, $base); ?>
             </div>
         </div>
     </div>
     <?php
 }
 
-function haptic_render_tracking_hero(array $report, array $groups, $woo, $measured)
+/** Filtres posés : une étiquette par filtre, qui le retire d'un clic. */
+function haptic_render_tracking_filters(array $report, array $groups)
+{
+    if (!$report['filtered']) {
+        return;
+    }
+    $view = $report['view'];
+    $chips = [];
+    if ($view['family'] !== '') {
+        $chips['family'] = [$groups[$view['family']][0], $groups[$view['family']][1]];
+    }
+    if ($view['act'] !== '') {
+        $row = $report['rows'][$view['act']];
+        $chips['act'] = [$row['title'], $groups[$row['group']][1] ?? ''];
+    }
+    if ($view['path'] !== '') {
+        $chips['path'] = [$view['path'], ''];
+    }
+    ?>
+    <div class="optimizr-track__filters">
+        <span class="optimizr-track__filters-label"><?php esc_html_e('Filtered on', 'optimizr'); ?></span>
+        <?php foreach ($chips as $key => list($label, $color)) : ?>
+            <a class="optimizr-track__chip<?php echo $key === 'path' ? ' optimizr-track__chip--path' : ''; ?>" href="<?php echo esc_url(haptic_tracking_url($report['days'], $view, [$key => ''])); ?>" data-track-nav="clear:<?php echo esc_attr($key); ?>" aria-label="<?php
+                /* translators: %s: value of the filter, e.g. "Contacts" or "/contact" */
+                echo esc_attr(sprintf(__('Remove the filter: %s', 'optimizr'), $label));
+            ?>">
+                <?php if ($color !== '') : ?><i style="background:<?php echo esc_attr($color); ?>"></i><?php endif; ?>
+                <span><?php echo esc_html($label); ?></span>
+                <?php echo wp_kses(haptic_icon('close', 14), haptic_kses_ui()); ?>
+            </a>
+        <?php endforeach; ?>
+        <?php if (count($chips) > 1) : ?>
+            <a class="optimizr-link" href="<?php echo esc_url(haptic_tracking_url($report['days'], $view, ['family' => '', 'act' => '', 'path' => ''])); ?>" data-track-nav="clear:all"><?php esc_html_e('Show everything', 'optimizr'); ?></a>
+        <?php endif; ?>
+    </div>
+    <?php
+}
+
+function haptic_render_tracking_hero(array $report, array $groups, $woo, $measured, array $bars, $open)
 {
     $days = $report['days'];
+    $view = $report['view'];
     $delta = haptic_tracking_delta($report['total'], $report['previous']);
     $since = (string) get_option('haptic_tracking_since', '');
+    // Famille mise en avant : celle du filtre, ou celle de l'action filtrée
+    $family = $view['act'] !== '' ? $report['rows'][$view['act']]['group'] : $view['family'];
     ?>
     <section class="optimizr-track__hero" aria-label="<?php esc_attr_e('Summary', 'optimizr'); ?>">
         <div class="optimizr-track__hero-grid">
@@ -553,21 +814,29 @@ function haptic_render_tracking_hero(array $report, array $groups, $woo, $measur
                     <?php endif; ?>
                 </p>
                 <div class="optimizr-track__kpis optimizr-track__kpis--<?php echo $woo ? 4 : 3; ?>">
-                    <?php foreach (['contact', 'visit', 'engage'] as $group) : ?>
-                        <div class="optimizr-track__kpi"><span><i style="background:<?php echo esc_attr($groups[$group][1]); ?>"></i><?php echo esc_html($groups[$group][0]); ?></span><b><?php echo esc_html(number_format_i18n($report['groups'][$group])); ?></b></div>
+                    <?php foreach ($woo ? ['contact', 'visit', 'engage', 'shop'] : ['contact', 'visit', 'engage'] as $group) :
+                        $state = $family === '' ? '' : ($family === $group ? ' is-on' : ' is-dim');
+                        ?>
+                        <a class="optimizr-track__kpi<?php echo esc_attr($state); ?>" href="<?php echo esc_url(haptic_tracking_url($days, $view, haptic_tracking_toggle($view, 'family', $group))); ?>" data-track-nav="family:<?php echo esc_attr($group); ?>:kpi"<?php echo $view['family'] === $group ? ' aria-current="true"' : ''; ?>>
+                            <?php if ($group === 'shop') : ?>
+                                <span><i style="background:<?php echo esc_attr($groups[$group][1]); ?>"></i><?php esc_html_e('Sales', 'optimizr'); ?></span><b><?php echo esc_html(haptic_tracking_money($report['revenue'])); ?></b>
+                                <small><?php
+                                    /* translators: %s: number of orders */
+                                    echo esc_html(sprintf(_n('%s order', '%s orders', $report['orders'], 'optimizr'), number_format_i18n($report['orders'])));
+                                ?></small>
+                            <?php else : ?>
+                                <span><i style="background:<?php echo esc_attr($groups[$group][1]); ?>"></i><?php echo esc_html($groups[$group][0]); ?></span><b><?php echo esc_html(number_format_i18n($report['groups'][$group])); ?></b>
+                            <?php endif; ?>
+                        </a>
                     <?php endforeach; ?>
-                    <?php if ($woo) : ?>
-                        <div class="optimizr-track__kpi"><span><i style="background:<?php echo esc_attr($groups['shop'][1]); ?>"></i><?php esc_html_e('Sales', 'optimizr'); ?></span><b><?php echo esc_html(haptic_tracking_money($report['revenue'])); ?></b>
-                            <small><?php
-                                /* translators: %s: number of orders */
-                                echo esc_html(sprintf(_n('%s order', '%s orders', $report['orders'], 'optimizr'), number_format_i18n($report['orders'])));
-                            ?></small></div>
-                    <?php endif; ?>
                 </div>
             </div>
-            <?php haptic_render_tracking_chart($report, $groups, $woo); ?>
+            <?php haptic_render_tracking_chart($report, $groups, $woo, $measured, $bars, $open); ?>
         </div>
         <?php
+        if ($open !== null) {
+            haptic_render_tracking_day($report, $groups, $woo, $measured, $bars, $open);
+        }
         $known = $report['seen'] + $report['hidden'];
         if ($measured && $known > 0) :
             $hidden = (int) round($report['hidden'] / $known * 100);
@@ -594,63 +863,251 @@ function haptic_render_tracking_hero(array $report, array $groups, $woo, $measur
     <?php
 }
 
-/** Barres empilées par jour (par semaine sur 90 jours), en HTML pour suivre la largeur de la carte. */
-function haptic_render_tracking_chart(array $report, array $groups, $woo)
+/**
+ * Barres empilées par jour (par semaine sur 90 jours), en HTML pour suivre la largeur de la carte. Chaque barre est
+ * un lien qui ouvre son détail ; son infobulle est préparée ici et affichée par js/optimizr-tracking.js.
+ */
+function haptic_render_tracking_chart(array $report, array $groups, $woo, $measured, array $bars, $open)
 {
     $keys = $woo ? ['contact', 'visit', 'engage', 'shop'] : ['contact', 'visit', 'engage'];
     $days = $report['current'];
-    $buckets = array_chunk($days, $report['days'] > 30 ? 7 : 1);
-    $bars = [];
-    foreach ($buckets as $bucket) {
-        $values = array_fill_keys($keys, 0);
-        foreach ($report['rows'] as $action => $row) {
-            if (haptic_tracking_is_step($action) || !isset($values[$row['group']])) {
-                continue;
-            }
-            foreach ($bucket as $day) {
-                $values[$row['group']] += $report['data'][$action][$day]['hits'] ?? 0;
-            }
-        }
-        $bars[] = ['day' => $bucket[0], 'week' => count($bucket) > 1, 'values' => $values];
-    }
-    $max = 1;
-    foreach ($bars as $bar) {
-        $max = max($max, array_sum($bar['values']));
-    }
-    $top = (int) (ceil($max / 4) * 4);
+    $view = $report['view'];
+    $family = $view['act'] !== '' ? $report['rows'][$view['act']]['group'] : $view['family'];
+    $top = (int) (ceil(max(1, max(array_column($bars, 'total'))) / 4) * 4);
     $format = __('M j', 'optimizr');
     ?>
     <div class="optimizr-track__chart">
         <div class="optimizr-track__legend">
-            <?php foreach ($keys as $key) : ?>
-                <span><i style="background:<?php echo esc_attr($groups[$key][1]); ?>"></i><?php echo esc_html($groups[$key][0]); ?></span>
+            <?php foreach ($keys as $key) :
+                $state = $family === '' ? '' : ($family === $key ? ' is-on' : ' is-dim');
+                ?>
+                <a class="optimizr-track__pick<?php echo esc_attr($state); ?>" href="<?php echo esc_url(haptic_tracking_url($report['days'], $view, haptic_tracking_toggle($view, 'family', $key))); ?>" data-track-nav="family:<?php echo esc_attr($key); ?>:legend"<?php echo $view['family'] === $key ? ' aria-current="true"' : ''; ?>><i style="background:<?php echo esc_attr($groups[$key][1]); ?>"></i><?php echo esc_html($groups[$key][0]); ?></a>
             <?php endforeach; ?>
         </div>
-        <div class="optimizr-track__plot" role="img" aria-label="<?php esc_attr_e('Conversions per day', 'optimizr'); ?>">
+        <div class="optimizr-track__plot">
             <div class="optimizr-track__axis" aria-hidden="true"><span><?php echo esc_html(number_format_i18n($top)); ?></span><span><?php echo esc_html(number_format_i18n($top / 2)); ?></span><span>0</span></div>
-            <div class="optimizr-track__bars">
-                <?php foreach ($bars as $bar) :
-                    $total = array_sum($bar['values']);
-                    $label = ($bar['week']
-                        /* translators: %s: date of the first day of the week */
-                        ? sprintf(__('Week of %s', 'optimizr'), date_i18n($format, strtotime($bar['day'])))
-                        : date_i18n($format, strtotime($bar['day']))) . ' · ' . number_format_i18n($total);
+            <div class="optimizr-track__bars<?php echo $open !== null ? ' has-open' : ''; ?>" role="group" aria-label="<?php esc_attr_e('Conversions per day', 'optimizr'); ?>">
+                <?php foreach ($bars as $i => $bar) :
+                    $label = haptic_tracking_bar_label($bar);
+                    /* translators: %s: number of conversions */
+                    $count = sprintf(_n('%s conversion', '%s conversions', $bar['total'], 'optimizr'), number_format_i18n($bar['total']));
                     ?>
-                    <span class="optimizr-track__bar" title="<?php echo esc_attr($label); ?>">
-                        <?php foreach ($bar['values'] as $key => $value) :
-                            if (!$value) {
-                                continue;
-                            }
-                            ?>
-                            <span style="height:<?php echo esc_attr(round($value / $top * 100, 2)); ?>%;background:<?php echo esc_attr($groups[$key][1]); ?>"></span>
-                        <?php endforeach; ?>
-                    </span>
+                    <a class="optimizr-track__bar<?php echo $i === $open ? ' is-open' : ''; ?>" href="<?php echo esc_url(haptic_tracking_url($report['days'], $view, ['day' => $i === $open ? '' : $bar['day']])); ?>" data-track-nav="day:<?php echo esc_attr($bar['day']); ?>" aria-label="<?php echo esc_attr($label . ' : ' . $count); ?>"<?php echo $i === $open ? ' aria-current="true"' : ''; ?>>
+                        <?php if ($bar['total']) : ?>
+                            <span class="optimizr-track__fill" style="height:<?php echo esc_attr(round($bar['total'] / $top * 100, 2)); ?>%">
+                                <?php foreach ($groups as $key => list(, $color)) :
+                                    if (empty($bar['groups'][$key])) {
+                                        continue;
+                                    }
+                                    ?>
+                                    <span style="flex-grow:<?php echo esc_attr($bar['groups'][$key]); ?>;background:<?php echo esc_attr($color); ?>"></span>
+                                <?php endforeach; ?>
+                            </span>
+                        <?php endif; ?>
+                        <?php haptic_render_tracking_tip($bar, $bars, $report, $groups, $measured); ?>
+                    </a>
                 <?php endforeach; ?>
             </div>
         </div>
         <div class="optimizr-track__dates" aria-hidden="true">
             <span><?php echo esc_html(date_i18n($format, strtotime($days[0]))); ?></span>
             <span><?php echo esc_html(date_i18n($format, strtotime(end($days)))); ?></span>
+        </div>
+        <p class="optimizr-track__hint"><?php esc_html_e('Click a bar to see its details. Click a family, an action or a page to filter.', 'optimizr'); ?></p>
+    </div>
+    <?php
+}
+
+/** Écart avec la moyenne, en toutes lettres : « +40 % par rapport à la moyenne ». */
+function haptic_tracking_gap_text($gap)
+{
+    /* translators: %s: signed percentage, e.g. "+40 %" */
+    return sprintf(__('%s compared with the average', 'optimizr'), haptic_tracking_format_delta($gap));
+}
+
+/**
+ * Contenu de l'infobulle d'une barre, caché dans la barre : date, total et écart avec la moyenne de la période, cinq
+ * premières actions, ventes, conversions sans consentement.
+ */
+function haptic_render_tracking_tip(array $bar, array $bars, array $report, array $groups, $measured)
+{
+    $gap = haptic_tracking_bar_gap($bar, $bars);
+    $actions = array_slice($bar['actions'], 0, 5, true);
+    $others = $bar['total'] - array_sum($actions);
+    ?>
+    <span class="optimizr-track__tipdata" hidden>
+        <span class="optimizr-track__tip-title"><?php echo esc_html(haptic_tracking_bar_label($bar)); ?></span>
+        <?php if (!$bar['total']) : ?>
+            <span class="optimizr-track__tip-total"><?php esc_html_e('No conversion', 'optimizr'); ?></span>
+        <?php else : ?>
+            <span class="optimizr-track__tip-total"><b><?php echo esc_html(number_format_i18n($bar['total'])); ?></b> <?php echo esc_html(_n('conversion', 'conversions', $bar['total'], 'optimizr')); ?></span>
+            <?php if ($gap !== null && abs($gap) > 3) : ?>
+                <span class="optimizr-track__tip-gap optimizr-track__trend--<?php echo $gap > 0 ? 'up' : 'down'; ?>"><?php echo esc_html(haptic_tracking_gap_text($gap)); ?></span>
+            <?php endif; ?>
+            <span class="optimizr-track__tip-rows">
+                <?php foreach ($actions as $action => $hits) : ?>
+                    <span class="optimizr-track__tip-row"><i style="background:<?php echo esc_attr($groups[$report['rows'][$action]['group']][1] ?? ''); ?>"></i><span><?php echo esc_html($report['rows'][$action]['title']); ?></span><b><?php echo esc_html(number_format_i18n($hits)); ?></b></span>
+                <?php endforeach; ?>
+                <?php if ($others > 0) : ?>
+                    <span class="optimizr-track__tip-row"><i></i><span><?php esc_html_e('Other actions', 'optimizr'); ?></span><b><?php echo esc_html(number_format_i18n($others)); ?></b></span>
+                <?php endif; ?>
+            </span>
+            <?php if ($bar['revenue'] > 0 || ($measured && $bar['hidden'] > 0)) : ?>
+                <span class="optimizr-track__tip-rows">
+                    <?php if ($bar['revenue'] > 0) : ?>
+                        <span class="optimizr-track__tip-row"><span><?php esc_html_e('Sales', 'optimizr'); ?></span><b><?php echo esc_html(haptic_tracking_money($bar['revenue'])); ?></b></span>
+                    <?php endif; ?>
+                    <?php if ($measured && $bar['hidden'] > 0) : ?>
+                        <span class="optimizr-track__tip-row"><span><?php esc_html_e('Not seen by Google', 'optimizr'); ?></span><b><?php echo esc_html(number_format_i18n($bar['hidden'])); ?></b></span>
+                    <?php endif; ?>
+                </span>
+            <?php endif; ?>
+        <?php endif; ?>
+        <span class="optimizr-track__tip-hint"><?php esc_html_e('Click to see the details', 'optimizr'); ?></span>
+    </span>
+    <?php
+}
+
+/**
+ * Détail de la barre ouverte, sous le graphique : par action, par page, et des repères (moyenne de la période,
+ * semaine précédente, accord des visiteurs, ventes). Chaque action et chaque page y est un filtre.
+ */
+function haptic_render_tracking_day(array $report, array $groups, $woo, $measured, array $bars, $open)
+{
+    $bar = $bars[$open];
+    $view = $report['view'];
+    $days = $report['days'];
+    $week = count($bar['days']) > 1;
+    $detail = haptic_tracking_bar_detail($bar, $report);
+    $gap = haptic_tracking_bar_gap($bar, $bars);
+    $average = array_sum(array_column($bars, 'total')) / max(1, count($bars));
+
+    // Mêmes jours une semaine plus tôt, si Optimizr comptait déjà
+    $shifted = array_map(function ($day) {
+        return gmdate('Y-m-d', strtotime($day . ' -7 days'));
+    }, $bar['days']);
+    $since = (string) get_option('haptic_tracking_since', '');
+    $before = null;
+    if ($since !== '' && $since <= $shifted[0]) {
+        $before = 0;
+        foreach ($report['rows'] as $action => $row) {
+            if ($row['match']) {
+                $before += haptic_tracking_sum($report['data'][$action] ?? [], $shifted);
+            }
+        }
+    }
+    $max_action = max(1, $detail['actions'] ? max($detail['actions']) : 1);
+    $max_page = max(1, $detail['pages'] ? max($detail['pages']) : 1);
+    $pages = array_slice($detail['pages'], 0, 8, true);
+    ?>
+    <div class="optimizr-track__day" id="optimizr-track-day" tabindex="-1" role="region" aria-labelledby="optimizr-track-day-title">
+        <div class="optimizr-track__day-head">
+            <div>
+                <h3 class="optimizr-track__day-title" id="optimizr-track-day-title"><?php echo esc_html(haptic_tracking_bar_label($bar)); ?></h3>
+                <p class="optimizr-track__day-sub">
+                    <?php if (!$bar['total']) : ?>
+                        <?php esc_html_e('No conversion', 'optimizr'); ?>
+                    <?php else : ?>
+                        <b><?php echo esc_html(number_format_i18n($bar['total'])); ?></b> <?php echo esc_html(_n('conversion', 'conversions', $bar['total'], 'optimizr')); ?>
+                        <?php if ($gap !== null && abs($gap) > 3) : ?>
+                            <span class="optimizr-track__delta optimizr-track__delta--<?php echo $gap > 0 ? 'up' : 'down'; ?>"><?php echo esc_html(haptic_tracking_gap_text($gap)); ?></span>
+                        <?php endif; ?>
+                    <?php endif; ?>
+                </p>
+            </div>
+            <div class="optimizr-track__day-nav">
+                <?php foreach ([[$open - 1, 'chevron-left', $week ? __('Previous week', 'optimizr') : __('Previous day', 'optimizr')], [$open + 1, 'chevron-right', $week ? __('Next week', 'optimizr') : __('Next day', 'optimizr')]] as list($index, $icon, $label)) : ?>
+                    <?php if (isset($bars[$index])) : ?>
+                        <a class="optimizr-track__day-btn" href="<?php echo esc_url(haptic_tracking_url($days, $view, ['day' => $bars[$index]['day']])); ?>" data-track-nav="day:<?php echo esc_attr($icon); ?>" aria-label="<?php echo esc_attr($label); ?>" title="<?php echo esc_attr($label); ?>"><?php echo wp_kses(haptic_icon($icon, 16), haptic_kses_ui()); ?></a>
+                    <?php else : ?>
+                        <span class="optimizr-track__day-btn is-disabled" aria-hidden="true"><?php echo wp_kses(haptic_icon($icon, 16), haptic_kses_ui()); ?></span>
+                    <?php endif; ?>
+                <?php endforeach; ?>
+                <a class="optimizr-track__day-btn" href="<?php echo esc_url(haptic_tracking_url($days, $view, ['day' => ''])); ?>" data-track-nav="day:<?php echo esc_attr($bar['day']); ?>" aria-label="<?php esc_attr_e('Close the details', 'optimizr'); ?>" title="<?php esc_attr_e('Close the details', 'optimizr'); ?>"><?php echo wp_kses(haptic_icon('close', 16), haptic_kses_ui()); ?></a>
+            </div>
+        </div>
+        <div class="optimizr-track__day-grid">
+            <div>
+                <h4 class="optimizr-track__day-label"><?php esc_html_e('By action', 'optimizr'); ?></h4>
+                <?php if (!$detail['actions']) : ?>
+                    <p class="optimizr-track__day-empty"><?php echo esc_html($week ? __('Nothing was counted that week.', 'optimizr') : __('Nothing was counted that day.', 'optimizr')); ?></p>
+                <?php else : ?>
+                    <ul class="optimizr-track__day-list">
+                        <?php foreach ($detail['actions'] as $action => $hits) :
+                            $row = $report['rows'][$action];
+                            $color = $groups[$row['group']][1] ?? '';
+                            ?>
+                            <li class="<?php echo $row['match'] ? '' : 'is-dim'; ?>">
+                                <a href="<?php echo esc_url(haptic_tracking_url($days, $view, haptic_tracking_toggle($view, 'act', $action))); ?>" data-track-nav="act:<?php echo esc_attr($action); ?>:day"<?php echo $view['act'] === $action ? ' aria-current="true"' : ''; ?>><i style="background:<?php echo esc_attr($color); ?>"></i><?php echo esc_html($row['title']); ?></a>
+                                <b><?php echo esc_html(number_format_i18n($hits)); ?></b>
+                                <span class="optimizr-track__day-bar"><span style="width:<?php echo esc_attr(round($hits / $max_action * 100, 2)); ?>%;background:<?php echo esc_attr($color); ?>"></span></span>
+                                <?php if (haptic_tracking_is_step($action)) : ?><span class="optimizr-track__note"><?php esc_html_e('step, not counted in the total', 'optimizr'); ?></span><?php endif; ?>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php endif; ?>
+            </div>
+            <div>
+                <h4 class="optimizr-track__day-label"><?php esc_html_e('By page', 'optimizr'); ?></h4>
+                <?php if (!$pages) : ?>
+                    <p class="optimizr-track__day-empty">—</p>
+                <?php else : ?>
+                    <ul class="optimizr-track__day-list">
+                        <?php foreach ($pages as $page => $hits) : ?>
+                            <li>
+                                <a class="optimizr-track__path" href="<?php echo esc_url(haptic_tracking_url($days, $view, haptic_tracking_toggle($view, 'path', (string) $page))); ?>" data-track-nav="path:<?php echo esc_attr($page); ?>:day"<?php echo $view['path'] === (string) $page ? ' aria-current="true"' : ''; ?>><?php echo esc_html($page); ?></a>
+                                <b><?php echo esc_html(number_format_i18n($hits)); ?></b>
+                                <span class="optimizr-track__day-bar"><span style="width:<?php echo esc_attr(round($hits / $max_page * 100, 2)); ?>%"></span></span>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                    <?php if (count($detail['pages']) > count($pages)) : ?>
+                        <p class="optimizr-track__note"><?php
+                            $more = count($detail['pages']) - count($pages);
+                            /* translators: %s: number of pages */
+                            echo esc_html(sprintf(_n('and %s other page', 'and %s other pages', $more, 'optimizr'), number_format_i18n($more)));
+                        ?></p>
+                    <?php endif; ?>
+                <?php endif; ?>
+            </div>
+            <div>
+                <h4 class="optimizr-track__day-label"><?php esc_html_e('Benchmarks', 'optimizr'); ?></h4>
+                <dl class="optimizr-track__day-facts">
+                    <div><dt><?php esc_html_e('Average over the period', 'optimizr'); ?></dt><dd><?php
+                        echo esc_html(sprintf(
+                            $week
+                                /* translators: %s: average number of conversions */
+                                ? __('%s a week', 'optimizr')
+                                /* translators: %s: average number of conversions */
+                                : __('%s a day', 'optimizr'),
+                            number_format_i18n($average, 1)
+                        ));
+                    ?></dd></div>
+                    <?php if ($before !== null) : ?>
+                        <div><dt><?php echo esc_html($week ? __('Previous week', 'optimizr') : __('Same day, week before', 'optimizr')); ?></dt><dd><?php echo esc_html(number_format_i18n($before)); ?></dd></div>
+                    <?php endif; ?>
+                    <?php if ($measured && $bar['seen'] + $bar['hidden'] > 0) : ?>
+                        <div><dt><?php esc_html_e('Seen by Google', 'optimizr'); ?></dt><dd><?php echo esc_html(number_format_i18n($bar['seen'])); ?></dd></div>
+                        <div><dt><?php esc_html_e('Not seen by Google', 'optimizr'); ?></dt><dd><?php echo esc_html(number_format_i18n($bar['hidden'])); ?></dd></div>
+                    <?php endif; ?>
+                    <?php if ($woo && isset($bar['actions']['purchase'])) : ?>
+                        <div><dt><?php esc_html_e('Sales', 'optimizr'); ?></dt><dd><?php echo esc_html(haptic_tracking_money($bar['revenue'])); ?></dd></div>
+                    <?php endif; ?>
+                </dl>
+                <?php if ($week) : ?>
+                    <h4 class="optimizr-track__day-label"><?php esc_html_e('By day', 'optimizr'); ?></h4>
+                    <dl class="optimizr-track__day-facts">
+                        <?php foreach ($bar['days'] as $day) :
+                            $hits = 0;
+                            foreach ($report['rows'] as $action => $row) {
+                                $hits += $row['match'] ? (int) ($report['data'][$action][$day]['hits'] ?? 0) : 0;
+                            }
+                            ?>
+                            <div><dt><?php echo esc_html(date_i18n(__('l, F j', 'optimizr'), strtotime($day))); ?></dt><dd><?php echo esc_html(number_format_i18n($hits)); ?></dd></div>
+                        <?php endforeach; ?>
+                    </dl>
+                <?php endif; ?>
+            </div>
         </div>
     </div>
     <?php
@@ -659,6 +1116,8 @@ function haptic_render_tracking_chart(array $report, array $groups, $woo)
 function haptic_render_tracking_actions(array $report, array $groups)
 {
     $tracked = count(array_filter(array_column($report['rows'], 'tracked')));
+    $view = $report['view'];
+    $picked = $view['family'] !== '' || $view['act'] !== '';
     $alerting = [];
     foreach ($report['alerts'] as $alert) {
         $alerting[] = $alert[1];
@@ -690,7 +1149,7 @@ function haptic_render_tracking_actions(array $report, array $groups)
                         continue;
                     }
                     ?>
-                    <tr class="optimizr-track__group"><td colspan="5"><i style="background:<?php echo esc_attr($color); ?>"></i><?php echo esc_html($label); ?></td></tr>
+                    <tr class="optimizr-track__group"><td colspan="5"><a href="<?php echo esc_url(haptic_tracking_url($report['days'], $view, haptic_tracking_toggle($view, 'family', $group))); ?>" data-track-nav="family:<?php echo esc_attr($group); ?>:table"<?php echo $view['family'] === $group ? ' aria-current="true"' : ''; ?>><i style="background:<?php echo esc_attr($color); ?>"></i><?php echo esc_html($label); ?></a></td></tr>
                     <?php foreach ($rows as $key => $row) :
                         $delta = haptic_tracking_delta($row['count'], $row['previous']);
                         $trend = $delta === null || abs($delta) <= 3 ? 'flat' : ($delta > 0 ? 'up' : 'down');
@@ -705,9 +1164,10 @@ function haptic_render_tracking_actions(array $report, array $groups)
                             }
                             $status = [$stalled ? 'bad' : 'ok', haptic_tracking_ago($row['last'])];
                         }
+                        $classes = trim(($row['tracked'] ? '' : 'is-off') . ($picked && $row['match'] ? ' is-selected' : ''));
                         ?>
-                        <tr class="<?php echo $row['tracked'] ? '' : 'is-off'; ?>">
-                            <th scope="row"><?php echo esc_html($row['title']); ?><?php if (haptic_tracking_is_step($key)) : ?><span class="optimizr-track__note"><?php esc_html_e('step, not counted in the total', 'optimizr'); ?></span><?php endif; ?></th>
+                        <tr class="<?php echo esc_attr($classes); ?>">
+                            <th scope="row"><a href="<?php echo esc_url(haptic_tracking_url($report['days'], $view, haptic_tracking_toggle($view, 'act', $key))); ?>" data-track-nav="act:<?php echo esc_attr($key); ?>:table"<?php echo $view['act'] === $key ? ' aria-current="true"' : ''; ?>><?php echo esc_html($row['title']); ?></a><?php if (haptic_tracking_is_step($key)) : ?><span class="optimizr-track__note"><?php esc_html_e('step, not counted in the total', 'optimizr'); ?></span><?php endif; ?></th>
                             <td class="is-num"><b><?php echo $row['tracked'] || $row['count'] ? esc_html(number_format_i18n($row['count'])) : '—'; ?></b></td>
                             <td class="is-num"><span class="optimizr-track__trend optimizr-track__trend--<?php echo esc_attr($trend); ?>"><?php echo esc_html(haptic_tracking_format_delta($delta)); ?></span></td>
                             <td class="is-num"><?php echo $row['tracked'] ? haptic_tracking_sparkline($row['series'], $color) : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG construit et échappé par haptic_tracking_sparkline() ?></td>
@@ -719,7 +1179,10 @@ function haptic_render_tracking_actions(array $report, array $groups)
             </table>
         </div>
         <div class="optimizr-card__foot">
-            <span><?php esc_html_e('A greyed-out action is not tracked.', 'optimizr'); ?></span>
+            <span><?php echo esc_html($view['path'] !== ''
+                /* translators: %s: path of a page, e.g. "/contact" */
+                ? sprintf(__('Figures for the page %s only.', 'optimizr'), $view['path'])
+                : __('A greyed-out action is not tracked.', 'optimizr')); ?></span>
             <a class="optimizr-link" href="<?php echo esc_url(haptic_campaigns_url(['step' => 'conversions'])); ?>"><?php esc_html_e('Choose the tracked actions →', 'optimizr'); ?></a>
         </div>
     </section>
@@ -728,37 +1191,49 @@ function haptic_render_tracking_actions(array $report, array $groups)
 
 function haptic_render_tracking_pages(array $report, array $groups)
 {
-    if (!$report['pages']) {
+    $view = $report['view'];
+    if (!$report['pages'] && !$report['filtered']) {
         return;
     }
-    $max = max(1, array_sum(reset($report['pages'])));
+    $max = $report['pages'] ? max(1, array_sum(reset($report['pages']))) : 1;
     ?>
     <section class="optimizr-card">
         <div class="optimizr-card__header">
             <h3 class="optimizr-card__title"><?php esc_html_e('Pages that convert', 'optimizr'); ?></h3>
             <span class="optimizr-card__desc"><?php esc_html_e('page where the action happened', 'optimizr'); ?></span>
         </div>
-        <div class="optimizr-card__body">
-            <ul class="optimizr-track__pages">
-                <?php foreach ($report['pages'] as $page => $by_group) :
-                    $total = array_sum($by_group);
-                    ?>
-                    <li>
-                        <a class="optimizr-track__path" href="<?php echo esc_url(home_url($page)); ?>" target="_blank" rel="noopener"><?php echo esc_html($page); ?></a>
-                        <b><?php echo esc_html(number_format_i18n($total)); ?></b>
-                        <span class="optimizr-track__pagebar">
-                            <?php foreach ($groups as $group => list($label, $color)) :
-                                if (empty($by_group[$group])) {
-                                    continue;
-                                }
-                                ?>
-                                <span style="width:<?php echo esc_attr(round($by_group[$group] / $max * 100, 2)); ?>%;background:<?php echo esc_attr($color); ?>" title="<?php echo esc_attr($label . ' · ' . number_format_i18n($by_group[$group])); ?>"></span>
-                            <?php endforeach; ?>
-                        </span>
-                    </li>
-                <?php endforeach; ?>
-            </ul>
-        </div>
+        <?php if (!$report['pages']) : ?>
+            <p class="optimizr-card__empty"><?php esc_html_e('No conversion matches this filter over the period.', 'optimizr'); ?></p>
+        <?php else : ?>
+            <div class="optimizr-card__body">
+                <ul class="optimizr-track__pages">
+                    <?php foreach ($report['pages'] as $page => $by_group) :
+                        $page = (string) $page;
+                        $total = array_sum($by_group);
+                        ?>
+                        <li class="<?php echo $view['path'] === $page ? 'is-selected' : ''; ?>">
+                            <span class="optimizr-track__pagename">
+                                <a class="optimizr-track__path" href="<?php echo esc_url(haptic_tracking_url($report['days'], $view, haptic_tracking_toggle($view, 'path', $page))); ?>" data-track-nav="path:<?php echo esc_attr($page); ?>:list"<?php echo $view['path'] === $page ? ' aria-current="true"' : ''; ?>><?php echo esc_html($page); ?></a>
+                                <a class="optimizr-track__open" href="<?php echo esc_url(home_url($page)); ?>" target="_blank" rel="noopener" aria-label="<?php
+                                    /* translators: %s: path of a page, e.g. "/contact" */
+                                    echo esc_attr(sprintf(__('Open the page %s in a new tab', 'optimizr'), $page));
+                                ?>">↗</a>
+                            </span>
+                            <b><?php echo esc_html(number_format_i18n($total)); ?></b>
+                            <span class="optimizr-track__pagebar">
+                                <?php foreach ($groups as $group => list($label, $color)) :
+                                    if (empty($by_group[$group])) {
+                                        continue;
+                                    }
+                                    ?>
+                                    <span style="width:<?php echo esc_attr(round($by_group[$group] / $max * 100, 2)); ?>%;background:<?php echo esc_attr($color); ?>" title="<?php echo esc_attr($label . ' · ' . number_format_i18n($by_group[$group])); ?>"></span>
+                                <?php endforeach; ?>
+                            </span>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            </div>
+        <?php endif; ?>
     </section>
     <?php
 }
