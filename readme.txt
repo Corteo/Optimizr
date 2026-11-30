@@ -88,7 +88,7 @@ When you turn it on, Optimizr writes wp-content/advanced-cache.php, adds define(
 == Changelog ==
 
 = 7.26.0 =
-* New: an "Optimizr" widget on the WordPress dashboard (Dashboard > Home): items to fix, latest Performance score, page cache and quick actions (open Optimizr, run an audit, clear the cache). Shown to administrators, on by default; it can be turned off in Optimizr > Tools, and each account can hide it in Screen Options. With Optimizr Pro, it also shows Google clicks and impressions, the Google rating and recent pages not found.
+* New: an "Optimizr" widget on the WordPress dashboard (Dashboard > Home): items to fix, latest Performance score, page cache and quick actions (open Optimizr, run an audit, clear the cache). Shown to administrators, on by default; it can be turned off in Optimizr > Tools, and each account can hide it in Screen Options. With Optimizr Pro, it also shows Google clicks and impressions, the Google rating and recent pages not found. Each account chooses its indicators and their order with "Customize" (drag and drop).
 
 = 7.25.0 =
 * New (multisite): the page cache now works on a multisite network (subdomains, subdirectories or one domain per site). Each site turns it on, sets it and clears it for itself; a network administrator turns it on first.

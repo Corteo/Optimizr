@@ -9,8 +9,10 @@
  * - Affiché par défaut aux comptes qui peuvent régler Optimizr (manage_options) ; option `haptic_dashboard_widget`,
  *   réglée dans l'onglet Outils. Chaque compte peut aussi le masquer ou le déplacer comme tout widget
  *   (« Options de l'écran » du tableau de bord).
- * - Indicateurs : tuiles du filtre `haptic_dashboard_widget_tiles` (Optimizr : audit et cache ; Optimizr Pro :
- *   Google Search, avis Google, pages introuvables).
+ * - Indicateurs : catalogue du filtre `haptic_dashboard_widget_metrics` (Optimizr : scores de l'audit et cache ;
+ *   Optimizr Pro : Google Search, avis Google, redirections, pages introuvables, liens cassés). Chaque compte choisit
+ *   les siens et leur ordre avec « Personnaliser » (glisser-déposer, js/optimizr-dashboard-widget.js), enregistrés
+ *   dans sa métadonnée `haptic_dashboard_widget_metrics` (AJAX haptic_dashboard_widget_metrics).
  * - Rien n'est calculé à distance à l'ouverture du tableau de bord : le widget lit les données déjà enregistrées.
  */
 
@@ -45,63 +47,202 @@ add_action('admin_enqueue_scripts', function ($hook) {
     }
     $css = HAPTIC_OPTIMIZR_PATH . 'css/optimizr-dashboard-widget.css';
     wp_enqueue_style('optimizr-dashboard-widget', HAPTIC_OPTIMIZR_URL . 'css/optimizr-dashboard-widget.css', [haptic_tokens_style()], filemtime($css));
+    $js = HAPTIC_OPTIMIZR_PATH . 'js/optimizr-dashboard-widget.js';
+    wp_enqueue_script('optimizr-dashboard-widget', HAPTIC_OPTIMIZR_URL . 'js/optimizr-dashboard-widget.js', ['jquery', 'jquery-ui-sortable'], filemtime($js), true);
 });
 
-/**
- * Tuiles d'indicateurs du widget, dans l'ordre d'affichage.
- *
- * Chaque tuile : 'label' (titre), 'value' (chiffre), et au choix 'detail' (ligne grise), 'status' (ok|warn|bad :
- * couleur du chiffre), 'delta' (['text' => '+12 %', 'class' => 'is-up|is-down|is-flat']), 'url' (lien de la tuile).
- * Filtre `haptic_dashboard_widget_tiles` : Optimizr Pro y ajoute les siennes.
- */
-function haptic_dashboard_widget_tiles()
-{
-    $tiles = [];
+/* ---------- Indicateurs : catalogue et choix de chaque compte ---------- */
 
-    // Dernier audit : score Performance sur mobile (sinon sur ordinateur)
+/**
+ * Indicateurs proposés dans le widget, dans l'ordre du catalogue.
+ *
+ * Chaque indicateur : 'label' (nom dans la liste des indicateurs disponibles), 'default' (affiché tant que le compte
+ * n'a rien choisi), 'tile' (fonction qui renvoie la tuile, ou null quand il n'y a pas encore de donnée), et au choix
+ * 'url' (lien de la tuile sans donnée). Filtre `haptic_dashboard_widget_metrics` : Optimizr Pro y ajoute les siens.
+ *
+ * Une tuile : 'label' (titre), 'value' (chiffre), et au choix 'detail' (ligne grise), 'status' (ok|warn|bad :
+ * couleur du chiffre), 'delta' (['text' => '+12 %', 'class' => 'is-up|is-down|is-flat']), 'url' (lien de la tuile).
+ */
+function haptic_dashboard_widget_metrics()
+{
+    $labels = haptic_audit_categories();
+    $metrics = [
+        'perf_mobile'  => [
+            /* translators: 1: audit category (Performance…), 2: device (Mobile, Desktop) */
+            'label'   => sprintf(__('%1$s · %2$s', 'optimizr'), $labels['performance'], __('Mobile', 'optimizr')),
+            'default' => true,
+            'tile'    => function () {
+                return haptic_dashboard_widget_audit_tile('performance', 'mobile');
+            },
+        ],
+        'perf_desktop' => [
+            /* translators: 1: audit category (Performance…), 2: device (Mobile, Desktop) */
+            'label'   => sprintf(__('%1$s · %2$s', 'optimizr'), $labels['performance'], __('Desktop', 'optimizr')),
+            'default' => false,
+            'tile'    => function () {
+                return haptic_dashboard_widget_audit_tile('performance', 'desktop');
+            },
+        ],
+    ];
+    foreach (['accessibility', 'best-practices', 'seo'] as $category) {
+        $metrics['audit_' . str_replace('-', '_', $category)] = [
+            'label'   => $labels[$category],
+            'default' => false,
+            'tile'    => function () use ($category) {
+                return haptic_dashboard_widget_audit_tile($category, null);
+            },
+        ];
+    }
+    if (haptic_is_module_active('cache')) {
+        $metrics['cache'] = [
+            'label'   => __('Pages cached', 'optimizr'),
+            'default' => true,
+            'tile'    => 'haptic_dashboard_widget_cache_tile',
+        ];
+    }
+
+    $metrics = (array) apply_filters('haptic_dashboard_widget_metrics', $metrics);
+    return array_filter($metrics, function ($metric) {
+        return is_array($metric) && !empty($metric['label']) && isset($metric['tile']) && is_callable($metric['tile']);
+    });
+}
+
+/**
+ * Tuile d'un score du dernier audit PageSpeed.
+ *
+ * @param string      $category  performance, accessibility, best-practices ou seo
+ * @param string|null $strategy  mobile ou desktop ; null : mobile, sinon ordinateur
+ */
+function haptic_dashboard_widget_audit_tile($category, $strategy)
+{
     $results = function_exists('haptic_audit_results') ? haptic_audit_results() : [];
     $labels = haptic_audit_strategies();
-    $audit = null;
-    foreach (['mobile', 'desktop'] as $strategy) {
-        if (isset($results[$strategy]['scores']['performance'])) {
-            $audit = ['strategy' => $strategy, 'result' => $results[$strategy]];
-            break;
+    foreach ($strategy ? [$strategy] : ['mobile', 'desktop'] as $candidate) {
+        if (!isset($results[$candidate]['scores'][$category])) {
+            continue;
         }
-    }
-    if ($audit) {
-        $score = (int) $audit['result']['scores']['performance'];
+        $score = (int) $results[$candidate]['scores'][$category];
         $rating = haptic_audit_rating($score);
-        $tiles['audit'] = [
-            'label'  => __('Performance', 'optimizr'),
+        return [
+            'label'  => haptic_audit_categories()[$category],
             'value'  => number_format_i18n($score),
-            'detail' => $labels[$audit['strategy']] . ' · ' . wp_date(get_option('date_format'), (int) $audit['result']['time']),
+            'detail' => $labels[$candidate] . ' · ' . wp_date(get_option('date_format'), (int) $results[$candidate]['time']),
             'status' => $rating === 'pass' ? 'ok' : ($rating === 'average' ? 'warn' : 'bad'),
             'url'    => haptic_admin_tab_url('audit'),
         ];
-    } else {
-        $tiles['audit'] = [
-            'label'  => __('Performance', 'optimizr'),
-            'value'  => '–',
-            'detail' => __('No audit yet', 'optimizr'),
-            'url'    => haptic_admin_tab_url('audit'),
-        ];
     }
+    return null;
+}
 
-    // Cache de pages (arrêté : déjà dans les points à régler)
-    if (haptic_is_module_active('cache') && function_exists('haptic_cache_stats') && function_exists('haptic_cache_page_active') && haptic_cache_page_active()) {
-        $stats = haptic_cache_stats();
-        $last = (int) get_option('haptic_cache_last_purge');
-        $tiles['cache'] = [
+/** Tuile du cache de pages. */
+function haptic_dashboard_widget_cache_tile()
+{
+    if (!function_exists('haptic_cache_stats') || !function_exists('haptic_cache_page_active')) {
+        return null;
+    }
+    if (!haptic_cache_page_active()) {
+        return [
             'label'  => __('Pages cached', 'optimizr'),
-            'value'  => number_format_i18n($stats['count']) . ($stats['more'] ? '+' : ''),
-            /* translators: %s: date */
-            'detail' => $last ? sprintf(__('Cleared on %s', 'optimizr'), wp_date(get_option('date_format'), $last)) : size_format($stats['size']),
+            'value'  => _x('Off', 'cache status', 'optimizr'),
+            'detail' => __('The page cache is off.', 'optimizr'),
+            'status' => 'warn',
             'url'    => haptic_admin_tab_url('cache'),
         ];
     }
-
-    return apply_filters('haptic_dashboard_widget_tiles', $tiles);
+    $stats = haptic_cache_stats();
+    $last = (int) get_option('haptic_cache_last_purge');
+    return [
+        'label'  => __('Pages cached', 'optimizr'),
+        'value'  => number_format_i18n($stats['count']) . ($stats['more'] ? '+' : ''),
+        /* translators: %s: date */
+        'detail' => $last ? sprintf(__('Cleared on %s', 'optimizr'), wp_date(get_option('date_format'), $last)) : size_format($stats['size']),
+        'url'    => haptic_admin_tab_url('cache'),
+    ];
 }
+
+/**
+ * Indicateurs affichés pour le compte connecté, dans son ordre : son choix (métadonnée
+ * `haptic_dashboard_widget_metrics`), sinon ceux marqués 'default'. Un indicateur disparu du catalogue est ignoré.
+ *
+ * @return string[] Clés d'indicateurs
+ */
+function haptic_dashboard_widget_selected(array $metrics)
+{
+    $saved = get_user_meta(get_current_user_id(), 'haptic_dashboard_widget_metrics', true);
+    if (is_array($saved)) {
+        return array_values(array_filter(array_unique(array_map('strval', $saved)), function ($key) use ($metrics) {
+            return isset($metrics[$key]);
+        }));
+    }
+    return array_keys(array_filter($metrics, function ($metric) {
+        return !empty($metric['default']);
+    }));
+}
+
+/** Tuile d'un indicateur : celle de sa fonction, ou une tuile « pas encore de donnée ». */
+function haptic_dashboard_widget_tile($key, array $metric)
+{
+    $tile = call_user_func($metric['tile']);
+    if (!is_array($tile)) {
+        $tile = [
+            'label'  => $metric['label'],
+            'value'  => '–',
+            'detail' => __('No data yet', 'optimizr'),
+            'url'    => $metric['url'] ?? '',
+        ];
+    }
+    return $tile;
+}
+
+/** Une tuile : lien vers son onglet ; en mode personnalisation, poignée de déplacement et boutons ajouter / retirer. */
+function haptic_render_dashboard_widget_tile($key, array $tile, $label, $index)
+{
+    $status = in_array($tile['status'] ?? '', ['ok', 'warn', 'bad'], true) ? $tile['status'] : '';
+    $url = (string) ($tile['url'] ?? '');
+    ?>
+    <li class="optimizr-dw__tile optimizr-dw__tile--<?php echo esc_attr(sanitize_html_class((string) $key)); ?>" data-metric="<?php echo esc_attr($key); ?>" data-index="<?php echo esc_attr((string) $index); ?>">
+        <?php if ($url !== '') : ?>
+            <a class="optimizr-dw__tile-link" href="<?php echo esc_url($url); ?>"><span class="screen-reader-text"><?php echo esc_html($tile['label'] ?? $label); ?></span></a>
+        <?php endif; ?>
+        <span class="optimizr-dw__tile-label"><?php echo esc_html($tile['label'] ?? $label); ?></span>
+        <span class="optimizr-dw__tile-value<?php echo $status ? ' is-' . esc_attr($status) : ''; ?>">
+            <?php echo esc_html($tile['value'] ?? '–'); ?>
+            <?php if (!empty($tile['delta']['text'])) : ?>
+                <span class="optimizr-dw__delta <?php echo esc_attr($tile['delta']['class'] ?? 'is-flat'); ?>"><?php echo esc_html($tile['delta']['text']); ?></span>
+            <?php endif; ?>
+        </span>
+        <?php if (!empty($tile['detail'])) : ?>
+            <span class="optimizr-dw__tile-detail"><?php echo esc_html($tile['detail']); ?></span>
+        <?php endif; ?>
+        <span class="optimizr-dw__chip" aria-hidden="true"><?php echo esc_html($label); ?></span>
+        <button type="button" class="optimizr-dw__toggle" data-dw-toggle
+            data-label-add="<?php /* translators: %s: indicator name */ echo esc_attr(sprintf(__('Add “%s” to the widget', 'optimizr'), $label)); ?>"
+            data-label-remove="<?php /* translators: %s: indicator name */ echo esc_attr(sprintf(__('Remove “%s” from the widget', 'optimizr'), $label)); ?>">
+            <?php echo wp_kses(haptic_icon('close', 14), haptic_kses_ui()); ?>
+        </button>
+    </li>
+    <?php
+}
+
+add_action('wp_ajax_haptic_dashboard_widget_metrics', function () {
+    check_ajax_referer('haptic_dashboard_widget_metrics');
+    if (!haptic_dashboard_widget_should_show()) {
+        wp_send_json_error(['message' => __('Access denied', 'optimizr')], 403);
+    }
+
+    $metrics = haptic_dashboard_widget_metrics();
+    $keys = isset($_POST['metrics']) && is_array($_POST['metrics']) ? array_map('sanitize_key', wp_unslash($_POST['metrics'])) : [];
+    $keys = array_values(array_filter(array_unique($keys), function ($key) use ($metrics) {
+        return isset($metrics[$key]);
+    }));
+
+    if (!empty($_POST['reset'])) {
+        delete_user_meta(get_current_user_id(), 'haptic_dashboard_widget_metrics');
+    } else {
+        update_user_meta(get_current_user_id(), 'haptic_dashboard_widget_metrics', $keys);
+    }
+    wp_send_json_success(['metrics' => haptic_dashboard_widget_selected($metrics)]);
+});
 
 /** Contenu du widget. */
 function haptic_render_dashboard_widget()
@@ -125,7 +266,13 @@ function haptic_render_dashboard_widget()
         /* translators: %s: number of checks passed */
         $intro = $passed ? sprintf(_n('%s other check passed.', '%s other checks passed.', $passed, 'optimizr'), number_format_i18n($passed)) : '';
     }
-    $tiles = haptic_dashboard_widget_tiles();
+    $metrics = haptic_dashboard_widget_metrics();
+    $selected = haptic_dashboard_widget_selected($metrics);
+    $available = array_diff(array_keys($metrics), $selected);
+    $order = array_flip(array_keys($metrics));
+    $defaults = array_keys(array_filter($metrics, function ($metric) {
+        return !empty($metric['default']);
+    }));
     $actions = haptic_dashboard_actions();
     ?>
     <div class="optimizr-dw">
@@ -161,33 +308,33 @@ function haptic_render_dashboard_widget()
             </ul>
         <?php endif; ?>
 
-        <?php if ($tiles) : ?>
-            <div class="optimizr-dw__tiles">
-                <?php foreach ($tiles as $key => $tile) :
-                    $status = in_array($tile['status'] ?? '', ['ok', 'warn', 'bad'], true) ? $tile['status'] : '';
-                    $tag = empty($tile['url']) ? 'div' : 'a';
-                    ?>
-                    <<?php echo esc_html($tag); ?> class="optimizr-dw__tile optimizr-dw__tile--<?php echo esc_attr(sanitize_html_class((string) $key)); ?>"<?php echo $tag === 'a' ? ' href="' . esc_url($tile['url']) . '"' : ''; ?>>
-                        <span class="optimizr-dw__tile-label"><?php echo esc_html($tile['label'] ?? ''); ?></span>
-                        <span class="optimizr-dw__tile-value<?php echo $status ? ' is-' . esc_attr($status) : ''; ?>">
-                            <?php echo esc_html($tile['value'] ?? '–'); ?>
-                            <?php if (!empty($tile['delta']['text'])) : ?>
-                                <span class="optimizr-dw__delta <?php echo esc_attr($tile['delta']['class'] ?? 'is-flat'); ?>"><?php echo esc_html($tile['delta']['text']); ?></span>
-                            <?php endif; ?>
-                        </span>
-                        <?php if (!empty($tile['detail'])) : ?>
-                            <span class="optimizr-dw__tile-detail"><?php echo esc_html($tile['detail']); ?></span>
-                        <?php endif; ?>
-                    </<?php echo esc_html($tag); ?>>
-                <?php endforeach; ?>
+        <div class="optimizr-dw__metrics" data-dw-metrics data-nonce="<?php echo esc_attr(wp_create_nonce('haptic_dashboard_widget_metrics')); ?>" data-defaults="<?php echo esc_attr(wp_json_encode($defaults)); ?>">
+            <p class="optimizr-dw__edit-help" hidden><?php esc_html_e('Drag the indicators to reorder them, or drag one from the list below into the widget. Changes are saved as you go.', 'optimizr'); ?></p>
+            <ul class="optimizr-dw__tiles<?php echo $selected ? '' : ' is-empty'; ?>" data-dw-shown data-empty="<?php esc_attr_e('Drag indicators here', 'optimizr'); ?>" aria-label="<?php esc_attr_e('Indicators shown', 'optimizr'); ?>">
+                <?php foreach ($selected as $key) {
+                    haptic_render_dashboard_widget_tile($key, haptic_dashboard_widget_tile($key, $metrics[$key]), $metrics[$key]['label'], $order[$key]);
+                } ?>
+            </ul>
+            <div class="optimizr-dw__tray" hidden>
+                <p class="optimizr-dw__tray-title"><?php esc_html_e('Available indicators', 'optimizr'); ?></p>
+                <ul class="optimizr-dw__chips<?php echo $available ? '' : ' is-empty'; ?>" data-dw-available data-empty="<?php esc_attr_e('All indicators are in the widget.', 'optimizr'); ?>" aria-label="<?php esc_attr_e('Available indicators', 'optimizr'); ?>">
+                    <?php foreach ($available as $key) {
+                        haptic_render_dashboard_widget_tile($key, haptic_dashboard_widget_tile($key, $metrics[$key]), $metrics[$key]['label'], $order[$key]);
+                    } ?>
+                </ul>
             </div>
-        <?php endif; ?>
+        </div>
 
         <div class="optimizr-dw__foot">
             <a class="button button-primary" href="<?php echo esc_url(haptic_admin_tab_url('dashboard')); ?>"><?php esc_html_e('Open Optimizr', 'optimizr'); ?></a>
             <?php foreach ($actions as $action) : ?>
-                <a class="button" href="<?php echo esc_url($action['url']); ?>"><?php echo esc_html($action['label']); ?></a>
+                <a class="button optimizr-dw__action" href="<?php echo esc_url($action['url']); ?>"><?php echo esc_html($action['label']); ?></a>
             <?php endforeach; ?>
+            <span class="optimizr-dw__customize">
+                <span class="optimizr-dw__saved" role="status" data-text="<?php esc_attr_e('Saved', 'optimizr'); ?>" data-error="<?php esc_attr_e('Could not save. Try again.', 'optimizr'); ?>"></span>
+                <button type="button" class="button-link optimizr-dw__reset" data-dw-reset hidden><?php esc_html_e('Restore defaults', 'optimizr'); ?></button>
+                <button type="button" class="button optimizr-dw__edit" data-dw-edit aria-expanded="false" title="<?php esc_attr_e('Choose the indicators', 'optimizr'); ?>" data-label-done="<?php esc_attr_e('Done', 'optimizr'); ?>"><?php echo wp_kses(haptic_icon('sliders', 16), haptic_kses_ui()); ?><span class="screen-reader-text"><?php esc_html_e('Customize', 'optimizr'); ?></span></button>
+            </span>
         </div>
     </div>
     <?php
@@ -216,7 +363,7 @@ function haptic_render_dashboard_widget_card()
         <div class="optimizr-card__header">
             <div>
                 <h2 class="optimizr-card__title"><?php esc_html_e('WordPress dashboard widget', 'optimizr'); ?></h2>
-                <p class="optimizr-card__desc"><?php esc_html_e('On the WordPress home dashboard, an Optimizr summary: items to fix, latest audit, cache and quick actions. Shown to administrators; each of them can hide it in Screen Options.', 'optimizr'); ?></p>
+                <p class="optimizr-card__desc"><?php esc_html_e('On the WordPress home dashboard, an Optimizr summary: items to fix, indicators and quick actions. Shown to administrators; each of them chooses their indicators with “Customize” and can hide the widget in Screen Options.', 'optimizr'); ?></p>
             </div>
             <?php echo wp_kses(haptic_switch_input('haptic_dashboard_widget', haptic_dashboard_widget_enabled(), __('Show the widget on the WordPress dashboard', 'optimizr')), haptic_kses_ui()); ?>
         </div>
