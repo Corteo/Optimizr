@@ -76,6 +76,7 @@ function haptic_uninstall_log_options()
         // Comptes de l'onglet Suivi (table {prefix}optimizr_conversions)
         'haptic_tracking_db',
         'haptic_tracking_since',
+        'haptic_tracking_detail_since',
         'haptic_conversions_seen',
     ];
 }

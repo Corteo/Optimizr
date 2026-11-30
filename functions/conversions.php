@@ -13,8 +13,9 @@ if (!defined('ABSPATH')) {
  * - à Google Analytics 4 / Google Ads par gtag(), qui applique le Google Consent Mode v2 (tarteaucitron.js) ;
  * - à Google Tag Manager par le dataLayer (évènement optimizr_conversion) ;
  * - aux extensions par l'évènement DOM « optimizr:conversion » (Optimizr Pro : conversions Google Ads, Pixel Meta).
- * Un signal anonyme (action, chemin de la page, accord pour la mesure d'audience ; ni cookie ni donnée du visiteur)
- * date la dernière conversion vue et la compte pour l'onglet Suivi (functions/tracking.php).
+ * Un signal anonyme (action, chemin de la page, accord pour la mesure d'audience, type d'appareil et élément du site
+ * qui a servi : numéro, fichier, formulaire, bouton ; ni cookie ni donnée du visiteur) date la dernière conversion
+ * vue et la compte pour l'onglet Suivi (functions/tracking.php).
  */
 
 /** Évènements envoyés pour chaque action : nom GA4 et évènement standard Meta. */
@@ -210,7 +211,8 @@ add_action('wp_ajax_nopriv_haptic_conversion_seen', 'haptic_conversion_seen');
  * Signal envoyé par le navigateur à chaque conversion : date de la dernière conversion par action (au plus une
  * écriture toutes les 5 minutes) et compte du jour pour l'onglet Suivi (functions/tracking.php). Sans nonce : la page
  * peut venir du cache. Ni cookie ni donnée du visiteur ; au plus 30 signaux par minute et par adresse IP. Le montant
- * d'une commande est relu sur la commande, comptée une seule fois.
+ * d'une commande est relu sur la commande, comptée une seule fois. Le type d'appareil (1 mobile, 2 tablette,
+ * 3 ordinateur) et l'élément utilisé (contenu du site, jamais une saisie du visiteur) accompagnent le compte.
  */
 function haptic_conversion_seen()
 {
@@ -225,6 +227,10 @@ function haptic_conversion_seen()
     $page = haptic_tracking_clean_page(isset($_POST['page']) ? wp_unslash($_POST['page']) : '/'); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- nettoyé par haptic_tracking_clean_page()
     $consent = isset($_POST['consent']) ? absint($_POST['consent']) : 2;
     $order_ref = isset($_POST['order']) ? explode(':', sanitize_text_field(wp_unslash($_POST['order'])), 2) : [];
+    $detail = [
+        'device'  => isset($_POST['device']) ? absint($_POST['device']) : 0,
+        'element' => isset($_POST['element']) ? sanitize_text_field(wp_unslash($_POST['element'])) : '',
+    ];
     // phpcs:enable WordPress.Security.NonceVerification.Missing
 
     $value = 0.0;
@@ -237,7 +243,7 @@ function haptic_conversion_seen()
         $order->save_meta_data();
         $value = (float) $order->get_subtotal() - (float) $order->get_discount_total();
     }
-    haptic_tracking_record($action, $page, $consent > 2 ? 2 : $consent, $value);
+    haptic_tracking_record($action, $page, $consent > 2 ? 2 : $consent, $value, $detail);
 
     $seen = get_option('haptic_conversions_seen');
     $seen = is_array($seen) ? $seen : [];

@@ -12,7 +12,9 @@
  * - vers le dataLayer de Google Tag Manager : { event: 'optimizr_conversion', conversion_action, conversion_event } ;
  * - en évènement DOM « optimizr:conversion » sur document, pour les extensions (Optimizr Pro : Google Ads, Meta).
  * Rien n'est envoyé à un outil que tarteaucitron.js n'a pas chargé. Un signal anonyme compte la conversion sur le
- * site (onglet Suivi, functions/tracking.php), que le visiteur ait accepté les cookies ou non.
+ * site (onglet Suivi, functions/tracking.php), que le visiteur ait accepté les cookies ou non : action, page, accord,
+ * type d'appareil et élément du site qui a servi (numéro appelé, fichier, formulaire, texte du bouton). Rien n'est
+ * lu ni écrit dans le navigateur pour cela (ni cookie, ni stockage local).
  * Autres formulaires ou boutons : window.optimizrConversion('form', { form_id: 'devis' }).
  */
 (function () {
@@ -25,7 +27,50 @@
     config.actions.forEach(function (action) { enabled[action] = true; });
     var last = {};
 
-    function track(action, params, extra) {
+    // Type d'appareil pour l'onglet Suivi : 1 mobile, 2 tablette, 3 ordinateur. Seul ce chiffre quitte le navigateur.
+    function deviceType() {
+        var ua = navigator.userAgent || '';
+        // iPadOS se présente comme un Mac : l'écran tactile fait la différence
+        if (/iPad|Tablet|PlayBook|Silk/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua))
+            || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1)) return '2';
+        return /Mobi|iPhone|iPod|Android/i.test(ua) ? '1' : '3';
+    }
+
+    // Élément du site qui a servi, d'après les paramètres de la conversion : formulaire (extension et identifiant),
+    // fichier, texte du bouton, domaine du lien, produit. Jamais une saisie du visiteur.
+    function elementOf(action, params) {
+        var value = '';
+        if (action === 'form' || action === 'newsletter') {
+            var source = params.form_plugin || params.method || '';
+            value = source && params.form_id ? source + ' #' + params.form_id : (source || params.form_id || '');
+        } else if (action === 'download') {
+            value = params.file_name;
+        } else if (action === 'cta') {
+            value = params.link_text;
+        } else if (action === 'booking' || action === 'directions' || action === 'social') {
+            value = params.link_domain;
+        } else if (action === 'add_to_cart' && params.items && params.items[0]) {
+            value = params.items[0].item_name || params.items[0].item_id;
+        }
+        return String(value || '');
+    }
+
+    // Numéro ou adresse d'un lien tel:, mailto: ou WhatsApp : ce que le site affiche, sans les paramètres du lien
+    function linkTarget(action, link) {
+        var href = (link.getAttribute('href') || '').trim();
+        var value = '';
+        if (action === 'phone' || action === 'email') {
+            value = href.slice(href.indexOf(':') + 1).split('?')[0];
+        } else if (action === 'whatsapp') {
+            var phone = /[?&]phone=([^&#]+)/.exec(href);
+            value = phone ? phone[1] : ((link.hostname || '').toLowerCase() === 'wa.me' ? (link.pathname || '').replace(/\//g, '') : '');
+        }
+        try { value = decodeURIComponent(value); } catch (e) { /* valeur telle quelle */ }
+        // Un même numéro s'écrit de plusieurs façons d'un lien à l'autre : seuls les chiffres et le + sont gardés
+        return action === 'email' ? value.trim().toLowerCase() : value.replace(/[^\d+]/g, '');
+    }
+
+    function track(action, params, extra, element) {
         var event = config.events[action];
         if (!event) return;
 
@@ -58,13 +103,16 @@
         document.dispatchEvent(custom);
 
         // Compte anonyme pour l'onglet Suivi : action, chemin de la page, accord du visiteur pour la mesure
-        // d'audience ; numéro de commande pour un achat (le montant est relu côté serveur). Ni cookie ni donnée du visiteur.
+        // d'audience, type d'appareil, élément du site qui a servi ; numéro de commande pour un achat (le montant
+        // est relu côté serveur). Ni cookie ni donnée du visiteur.
         if (config.ping && navigator.sendBeacon && window.FormData) {
             var body = new FormData();
             body.append('action', 'haptic_conversion_seen');
             body.append('type', action);
             body.append('page', window.location.pathname);
             body.append('consent', consentState());
+            body.append('device', deviceType());
+            body.append('element', (element || elementOf(action, params)).slice(0, 100));
             if (action === 'purchase' && config.woo && config.woo.purchase) body.append('order', config.woo.purchase.order || '');
             navigator.sendBeacon(config.ping, body);
         }
@@ -147,7 +195,7 @@
             params.file_name = file;
             params.file_extension = file.indexOf('.') > -1 ? file.split('.').pop().toLowerCase() : '';
         }
-        track(action, params);
+        track(action, params, null, linkTarget(action, link));
     }, true);
 
     function onReady(callback) {

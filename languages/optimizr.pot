@@ -2,7 +2,7 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Optimizr 7.27.0\n"
+"Project-Id-Version: Optimizr 7.29.0\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -4204,6 +4204,368 @@ msgstr ""
 #: functions/dashboard-widget.php
 msgid "Choose the indicators"
 msgstr ""
+
+#. translators: date format of a day in the tracking chart, see https://www.php.net/manual/datetime.format.php
+#: functions/tracking.php
+msgid "l, F j"
+msgstr ""
+
+#. translators: 1: first day of the week, 2: last day of the week
+#: functions/tracking.php
+msgid "Week of %1$s to %2$s"
+msgstr ""
+
+#: functions/tracking.php
+msgid "Filtered on"
+msgstr ""
+
+#. translators: %s: value of the filter, e.g. "Contacts" or "/contact"
+#: functions/tracking.php
+msgid "Remove the filter: %s"
+msgstr ""
+
+#: functions/tracking.php
+msgid "Show everything"
+msgstr ""
+
+#. translators: %s: number of conversions
+#: functions/tracking.php
+msgid "%s conversion"
+msgid_plural "%s conversions"
+msgstr[0] ""
+msgstr[1] ""
+
+#: functions/tracking.php
+msgid "Click a bar to see its details. Click a family, an action or a page to filter."
+msgstr ""
+
+#. translators: %s: signed percentage, e.g. "+40 %"
+#: functions/tracking.php
+msgid "%s compared with the average"
+msgstr ""
+
+#: functions/tracking.php
+msgid "No conversion"
+msgstr ""
+
+#: functions/tracking.php
+msgid "Other actions"
+msgstr ""
+
+#: functions/tracking.php
+msgid "Seen by Google"
+msgstr ""
+
+#: functions/tracking.php
+msgid "Not seen by Google"
+msgstr ""
+
+#: functions/tracking.php
+msgid "Click to see the details"
+msgstr ""
+
+#: functions/tracking.php
+msgid "Previous week"
+msgstr ""
+
+#: functions/tracking.php
+msgid "Previous day"
+msgstr ""
+
+#: functions/tracking.php
+msgid "Next week"
+msgstr ""
+
+#: functions/tracking.php
+msgid "Next day"
+msgstr ""
+
+#: functions/tracking.php
+msgid "Close the details"
+msgstr ""
+
+#: functions/tracking.php
+msgid "By action"
+msgstr ""
+
+#: functions/tracking.php
+msgid "By page"
+msgstr ""
+
+#: functions/tracking.php
+msgid "By day"
+msgstr ""
+
+#: functions/tracking.php
+msgid "Nothing was counted that week."
+msgstr ""
+
+#: functions/tracking.php
+msgid "Nothing was counted that day."
+msgstr ""
+
+#. translators: %s: number of pages
+#: functions/tracking.php
+msgid "and %s other page"
+msgid_plural "and %s other pages"
+msgstr[0] ""
+msgstr[1] ""
+
+#: functions/tracking.php
+msgid "Benchmarks"
+msgstr ""
+
+#: functions/tracking.php
+msgid "Average over the period"
+msgstr ""
+
+#. translators: %s: average number of conversions
+#: functions/tracking.php
+msgid "%s a week"
+msgstr ""
+
+#. translators: %s: average number of conversions
+#: functions/tracking.php
+msgid "%s a day"
+msgstr ""
+
+#: functions/tracking.php
+msgid "Same day, week before"
+msgstr ""
+
+#. translators: %s: path of a page, e.g. "/contact"
+#: functions/tracking.php
+msgid "Figures for the page %s only."
+msgstr ""
+
+#: functions/tracking.php
+msgid "No conversion matches this filter over the period."
+msgstr ""
+
+#. translators: %s: path of a page, e.g. "/contact"
+#: functions/tracking.php
+msgid "Open the page %s in a new tab"
+msgstr ""
+
+#. translators: 1: number of conversions over the previous period, 2: number of days
+#: functions/tracking.php
+msgid "%1$s over the previous %2$d days"
+msgstr ""
+
+#: functions/tracking.php
+msgctxt "page with no conversion over the previous period"
+msgid "new"
+msgstr ""
+
+#: functions/tracking.php
+msgid "Days of the week"
+msgstr ""
+
+#: functions/tracking.php
+msgid "average per day"
+msgstr ""
+
+#. translators: 1: day of the week, 2: average number of conversions, 3: number of conversions, 4: number of such days over the period
+#: functions/tracking.php
+msgid "%1$s: %2$s on average (%3$s over %4$d day)"
+msgid_plural "%1$s: %2$s on average (%3$s over %4$d days)"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: best day of the week, 2: its average number of conversions, 3: quietest day of the week, 4: its average number of conversions
+#: functions/tracking.php
+msgid "Best day: <strong>%1$s</strong>, with %2$s conversions on average. Quietest: %3$s (%4$s)."
+msgstr ""
+
+#: functions/tracking.php
+msgid "What Google does not see"
+msgstr ""
+
+#. translators: %s: percentage
+#: functions/tracking.php
+msgid "%s on average"
+msgstr ""
+
+#. translators: 1: conversions without consent, 2: conversions whose consent is known
+#: functions/tracking.php
+msgid "%1$s out of %2$s"
+msgstr ""
+
+#: functions/tracking.php
+msgid "Share of conversions from visitors who refused cookies: Google Analytics and Google Ads count the rest only."
+msgstr ""
+
+#: functions/tracking.php
+msgid "Tablet"
+msgstr ""
+
+#: functions/tracking.php
+msgid "Computer"
+msgstr ""
+
+#: functions/tracking.php
+msgid "The counting table could not be updated"
+msgstr ""
+
+#: functions/tracking.php
+msgid "Conversions are still counted, but this tab cannot display them yet. Optimizr tries again every hour. If this message stays, ask your host to check that the database user may alter tables."
+msgstr ""
+
+#: functions/tracking.php
+msgid "What was used"
+msgstr ""
+
+#: functions/tracking.php
+msgid "By hour"
+msgstr ""
+
+#. translators: %d: hour of the day, from 0 to 24
+#: functions/tracking.php
+msgid "%d:00"
+msgstr ""
+
+#. translators: 1: hour of the day, e.g. "9:00", 2: hour of the day, e.g. "12:00"
+#: functions/tracking.php
+msgid "%1$s to %2$s"
+msgstr ""
+
+#. translators: %s: date
+#: functions/tracking.php
+msgid "Recorded since %s."
+msgstr ""
+
+#: functions/tracking.php
+msgid "Devices"
+msgstr ""
+
+#: functions/tracking.php
+msgid "click to filter"
+msgstr ""
+
+#: functions/tracking.php
+msgid "Optimizr now also records the type of device, the time of day and what was used (number, file, form, button). The next conversions will appear here."
+msgstr ""
+
+#: functions/tracking.php
+msgid "Hours"
+msgstr ""
+
+#: functions/tracking.php
+msgid "site time"
+msgstr ""
+
+#: functions/tracking.php
+msgid "Conversions by day of the week and three-hour slot"
+msgstr ""
+
+#. translators: 1: day of the week, 2: time slot, e.g. "9:00 to 12:00", 3: number of conversions
+#: functions/tracking.php
+msgid "Busiest slot: <strong>%1$s, %2$s</strong>, with %3$s conversions."
+msgstr ""
+
+#: functions/tracking.php
+msgid "What is used"
+msgstr ""
+
+#: functions/tracking.php
+msgid "number, file, form, button"
+msgstr ""
+
+#. translators: %s: number of items
+#: functions/tracking.php
+msgid "and %s other"
+msgid_plural "and %s others"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: number of visits
+#: functions/tracking.php
+msgid "%s visit"
+msgid_plural "%s visits"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: name of the audience tool, e.g. "Google Analytics"
+#: functions/tracking.php
+msgid "Visits · %s"
+msgstr ""
+
+#: functions/tracking.php
+msgid "Visits"
+msgstr ""
+
+#. translators: %s: number of visits
+#: functions/tracking.php
+msgid "<b>%s</b> visit"
+msgid_plural "<b>%s</b> visits"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: conversion rate, e.g. "4.2 %"
+#: functions/tracking.php
+msgid "conversion rate <b>%s</b>"
+msgstr ""
+
+#. translators: %s: number of thousands, on a chart axis (12 k = 12,000)
+#: functions/tracking.php
+msgctxt "thousands, on a chart axis"
+msgid "%s k"
+msgstr ""
+
+#: functions/tracking.php
+msgid "the audience tool"
+msgstr ""
+
+#. translators: %s: name of the audience tool, e.g. "Google Analytics"
+#: functions/tracking.php
+msgid "Visits: counted by %s, for visitors who accepted cookies only. Conversion rate: conversions of these same visitors per 100 visits, current day left out."
+msgstr ""
+
+#: functions/tracking.php
+msgid "Conversion rate"
+msgstr ""
+
+#: functions/tracking.php
+msgid "Visits (count in progress)"
+msgstr ""
+
+#: functions/tracking.php
+msgid "Other sources"
+msgstr ""
+
+#. translators: %s: name of the audience tool, e.g. "Google Analytics"
+#: functions/tracking.php
+msgid "Where visits came from · %s"
+msgstr ""
+
+#: functions/tracking.php
+msgid "Where visits came from"
+msgstr ""
+
+#: functions/tracking.php
+msgid "Count in progress for the current day."
+msgstr ""
+
+#: functions/tracking.php
+msgctxt "conversion rate, column heading"
+msgid "Rate"
+msgstr ""
+
+#: functions/tracking.php
+msgctxt "conversions, column heading"
+msgid "Conv."
+msgstr ""
+
+#: functions/tracking.php
+msgid "Google searches (clicks):"
+msgstr ""
+
+#. translators: %s: number of clicks
+#: functions/tracking.php
+msgid "%s click from Google over the period"
+msgid_plural "%s clicks from Google over the period"
+msgstr[0] ""
+msgstr[1] ""
 
 #: functions/dashboard-widget.php
 msgid "Unseen by Google Analytics"
