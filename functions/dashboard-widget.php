@@ -101,6 +101,48 @@ function haptic_dashboard_widget_metrics()
         ];
     }
 
+    // Suivi des conversions (onglet Suivi, module Cookies & RGPD) : 30 derniers jours
+    if (function_exists('haptic_tracking_report')) {
+        $metrics['track_total'] = [
+            /* translators: %s: tracking figure (Conversions, Contacts…) */
+            'label'   => sprintf(__('Tracking: %s', 'optimizr'), __('Conversions', 'optimizr')),
+            'default' => true,
+            'url'     => haptic_dashboard_widget_tracking_url(),
+            'tile'    => 'haptic_dashboard_widget_tracking_total_tile',
+        ];
+        foreach (['contact', 'visit', 'engage'] as $group) {
+            $metrics['track_' . $group] = [
+                /* translators: %s: tracking figure (Conversions, Contacts…) */
+                'label'   => sprintf(__('Tracking: %s', 'optimizr'), haptic_tracking_groups()[$group][0]),
+                'default' => false,
+                'url'     => haptic_dashboard_widget_tracking_url(),
+                'tile'    => function () use ($group) {
+                    return haptic_dashboard_widget_tracking_group_tile($group);
+                },
+            ];
+        }
+        $metrics['track_hidden'] = [
+            'label'   => __('Unseen by Google Analytics', 'optimizr'),
+            'default' => false,
+            'url'     => haptic_dashboard_widget_tracking_url(),
+            'tile'    => 'haptic_dashboard_widget_tracking_hidden_tile',
+        ];
+        if (class_exists('WooCommerce')) {
+            $metrics['track_sales'] = [
+                'label'   => __('Sales', 'optimizr'),
+                'default' => true,
+                'url'     => haptic_dashboard_widget_tracking_url(),
+                'tile'    => 'haptic_dashboard_widget_tracking_sales_tile',
+            ];
+        }
+        $metrics['track_alerts'] = [
+            'label'   => __('Tracking: items to check', 'optimizr'),
+            'default' => false,
+            'url'     => haptic_dashboard_widget_tracking_url(),
+            'tile'    => 'haptic_dashboard_widget_tracking_alerts_tile',
+        ];
+    }
+
     $metrics = (array) apply_filters('haptic_dashboard_widget_metrics', $metrics);
     return array_filter($metrics, function ($metric) {
         return is_array($metric) && !empty($metric['label']) && isset($metric['tile']) && is_callable($metric['tile']);
@@ -157,6 +199,139 @@ function haptic_dashboard_widget_cache_tile()
         /* translators: %s: date */
         'detail' => $last ? sprintf(__('Cleared on %s', 'optimizr'), wp_date(get_option('date_format'), $last)) : size_format($stats['size']),
         'url'    => haptic_admin_tab_url('cache'),
+    ];
+}
+
+/* ---------- Indicateurs du suivi des conversions (functions/tracking.php) ---------- */
+
+/** Durée des indicateurs de suivi : 30 jours, comme la période par défaut de l'onglet Suivi. */
+const HAPTIC_DASHBOARD_WIDGET_TRACKING_DAYS = 30;
+
+function haptic_dashboard_widget_tracking_url()
+{
+    return add_query_arg('days', HAPTIC_DASHBOARD_WIDGET_TRACKING_DAYS, haptic_admin_tab_url('tracking'));
+}
+
+/**
+ * Données de l'onglet Suivi sur 30 jours, lues une seule fois par affichage du widget (une requête sur la table
+ * des conversions). null tant qu'Optimizr ne compte pas encore (suivi jamais démarré).
+ */
+function haptic_dashboard_widget_tracking_report()
+{
+    static $report = false;
+    if ($report === false) {
+        $report = (string) get_option('haptic_tracking_since', '') === '' ? null : haptic_tracking_report(HAPTIC_DASHBOARD_WIDGET_TRACKING_DAYS);
+    }
+    return $report;
+}
+
+/** Évolution par rapport aux 30 jours précédents, au format des tuiles (null sans point de comparaison). */
+function haptic_dashboard_widget_tracking_delta($now, $before)
+{
+    $delta = haptic_tracking_delta($now, $before);
+    if ($delta === null) {
+        return null;
+    }
+    return ['text' => haptic_tracking_format_delta($delta), 'class' => $delta > 0 ? 'is-up' : ($delta < 0 ? 'is-down' : 'is-flat')];
+}
+
+/** Ligne grise des tuiles de suivi. */
+function haptic_dashboard_widget_tracking_detail()
+{
+    /* translators: %d: number of days */
+    return sprintf(__('Last %d days', 'optimizr'), HAPTIC_DASHBOARD_WIDGET_TRACKING_DAYS);
+}
+
+/** Toutes les conversions (étapes d'achat exclues). */
+function haptic_dashboard_widget_tracking_total_tile()
+{
+    $report = haptic_dashboard_widget_tracking_report();
+    if (!$report) {
+        return null;
+    }
+    return [
+        'label'  => __('Conversions', 'optimizr'),
+        'value'  => number_format_i18n($report['total']),
+        'detail' => haptic_dashboard_widget_tracking_detail(),
+        'delta'  => haptic_dashboard_widget_tracking_delta($report['total'], $report['previous']),
+        'url'    => haptic_dashboard_widget_tracking_url(),
+    ];
+}
+
+/** Conversions d'une famille d'actions (contacts, rendez-vous et visites, engagement). */
+function haptic_dashboard_widget_tracking_group_tile($group)
+{
+    $report = haptic_dashboard_widget_tracking_report();
+    if (!$report) {
+        return null;
+    }
+    $before = 0;
+    foreach ($report['rows'] as $key => $row) {
+        if ($row['group'] === $group && !haptic_tracking_is_step($key)) {
+            $before += $row['previous'];
+        }
+    }
+    $now = (int) ($report['groups'][$group] ?? 0);
+    return [
+        'label'  => haptic_tracking_groups()[$group][0],
+        'value'  => number_format_i18n($now),
+        'detail' => haptic_dashboard_widget_tracking_detail(),
+        'delta'  => haptic_dashboard_widget_tracking_delta($now, $before),
+        'url'    => haptic_dashboard_widget_tracking_url(),
+    ];
+}
+
+/** Part des conversions de visiteurs qui ont refusé la mesure d'audience : Google Analytics ne les voit pas. */
+function haptic_dashboard_widget_tracking_hidden_tile()
+{
+    $report = haptic_dashboard_widget_tracking_report();
+    if (!$report || $report['seen'] + $report['hidden'] === 0) {
+        return null;
+    }
+    $share = $report['hidden'] / ($report['seen'] + $report['hidden']) * 100;
+    return [
+        'label'  => __('Unseen by Google Analytics', 'optimizr'),
+        'value'  => number_format_i18n($share, 0) . "\u{00a0}%",
+        /* translators: %s: number of conversions */
+        'detail' => sprintf(_n('%s conversion, last 30 days', '%s conversions, last 30 days', $report['hidden'], 'optimizr'), number_format_i18n($report['hidden'])),
+        'url'    => haptic_dashboard_widget_tracking_url(),
+    ];
+}
+
+/** Ventes WooCommerce (hors livraison et taxes) et nombre de commandes. */
+function haptic_dashboard_widget_tracking_sales_tile()
+{
+    $report = haptic_dashboard_widget_tracking_report();
+    if (!$report) {
+        return null;
+    }
+    $previous_days = haptic_tracking_day_list(HAPTIC_DASHBOARD_WIDGET_TRACKING_DAYS, HAPTIC_DASHBOARD_WIDGET_TRACKING_DAYS);
+    $before = (float) haptic_tracking_sum($report['data']['purchase'] ?? [], $previous_days, 'value');
+    $comparable = !empty($report['rows']['purchase']['previous']);
+    return [
+        'label'  => __('Sales', 'optimizr'),
+        'value'  => haptic_tracking_money($report['revenue']),
+        /* translators: %s: number of orders */
+        'detail' => sprintf(_n('%s order, last 30 days', '%s orders, last 30 days', $report['orders'], 'optimizr'), number_format_i18n($report['orders'])),
+        'delta'  => $comparable ? haptic_dashboard_widget_tracking_delta($report['revenue'], $before) : null,
+        'url'    => haptic_dashboard_widget_tracking_url(),
+    ];
+}
+
+/** Points à vérifier de l'onglet Suivi (formulaire qui ne reçoit plus rien, action jamais vue…). */
+function haptic_dashboard_widget_tracking_alerts_tile()
+{
+    $report = haptic_dashboard_widget_tracking_report();
+    if (!$report) {
+        return null;
+    }
+    $count = count($report['alerts']);
+    return [
+        'label'  => __('Tracking: items to check', 'optimizr'),
+        'value'  => number_format_i18n($count),
+        'detail' => $count ? (string) $report['alerts'][0][1] : __('Every tracked action is coming in.', 'optimizr'),
+        'status' => $count ? 'warn' : 'ok',
+        'url'    => haptic_dashboard_widget_tracking_url(),
     ];
 }
 

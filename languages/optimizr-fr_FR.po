@@ -4216,3 +4216,34 @@ msgstr "Rétablir par défaut"
 #: functions/dashboard-widget.php
 msgid "Choose the indicators"
 msgstr "Choisir les indicateurs"
+
+#: functions/dashboard-widget.php
+msgid "Unseen by Google Analytics"
+msgstr "Invisibles pour Google Analytics"
+
+#: functions/dashboard-widget.php
+msgid "Tracking: items to check"
+msgstr "Suivi : points à vérifier"
+
+#. %s: number of conversions
+#: functions/dashboard-widget.php
+msgid "%s conversion, last 30 days"
+msgid_plural "%s conversions, last 30 days"
+msgstr[0] "%s conversion, 30 derniers jours"
+msgstr[1] "%s conversions, 30 derniers jours"
+
+#. %s: number of orders
+#: functions/dashboard-widget.php
+msgid "%s order, last 30 days"
+msgid_plural "%s orders, last 30 days"
+msgstr[0] "%s commande, 30 derniers jours"
+msgstr[1] "%s commandes, 30 derniers jours"
+
+#: functions/dashboard-widget.php
+msgid "Every tracked action is coming in."
+msgstr "Toutes les actions suivies remontent."
+
+#. %s: tracking figure (Conversions, Contacts…)
+#: functions/dashboard-widget.php
+msgid "Tracking: %s"
+msgstr "Suivi : %s"
