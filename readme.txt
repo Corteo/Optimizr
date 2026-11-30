@@ -95,6 +95,9 @@ When you turn it on, Optimizr writes wp-content/advanced-cache.php, adds define(
 = 7.27.0 =
 * New: a "Give feedback" button in the Optimizr settings header sends a message (problem, idea, question) to the plugin author by email, with optional technical information (site address, versions, theme, language, active modules) and an optional reply address. Nothing is sent until you click "Send".
 
+= 7.26.0 =
+* New: an "Optimizr" widget on the WordPress dashboard (Dashboard > Home): items to fix, latest Performance score, page cache and quick actions (open Optimizr, run an audit, clear the cache). Shown to administrators, on by default; it can be turned off in Optimizr > Tools, and each account can hide it in Screen Options. With Optimizr Pro, it also shows Google clicks and impressions, the Google rating and recent pages not found. Each account chooses its indicators and their order with "Customize" (drag and drop).
+
 = 7.25.0 =
 * New (multisite): the page cache now works on a multisite network (subdomains, subdirectories or one domain per site). Each site turns it on, sets it and clears it for itself; a network administrator turns it on first.
 * New (multisite): an "Optimizr" screen in the network admin lists every site and copies the settings of a model site to the other sites, and to new sites.

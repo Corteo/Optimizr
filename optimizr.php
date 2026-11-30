@@ -40,6 +40,8 @@ add_action('init', function () {
 require_once(__DIR__ . '/functions/activation.php');
 require_once(__DIR__ . '/functions/admin-ui.php');
 require_once(__DIR__ . '/functions/dashboard.php');
+// Widget « Optimizr » du tableau de bord de WordPress (option de l'onglet Outils)
+require_once(__DIR__ . '/functions/dashboard-widget.php');
 // Menu « Optimizr » de la barre d'administration (front et administration)
 require_once(__DIR__ . '/functions/admin-bar.php');
 // Barre flottante qui remplace la barre d'administration sur le site (option de l'onglet Outils)

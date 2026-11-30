@@ -4105,3 +4105,102 @@ msgstr ""
 #: functions/feedback.php
 msgid "Your feedback could not be sent: this site cannot send emails. Check its email settings, or write to %s."
 msgstr ""
+
+#: functions/dashboard-widget.php
+msgid "No audit yet"
+msgstr ""
+
+#: functions/dashboard-widget.php
+msgid "Pages cached"
+msgstr ""
+
+#. %s: date
+#: functions/dashboard-widget.php
+msgid "Cleared on %s"
+msgstr ""
+
+#. %s: number of other items to fix
+#: functions/dashboard-widget.php
+msgid "And %s other item →"
+msgid_plural "And %s other items →"
+msgstr[0] ""
+msgstr[1] ""
+
+#: functions/dashboard-widget.php
+msgid "Open Optimizr"
+msgstr ""
+
+#: functions/dashboard-widget.php
+msgid "WordPress dashboard widget"
+msgstr ""
+
+#: functions/dashboard-widget.php
+msgid "On the WordPress home dashboard, an Optimizr summary: items to fix, indicators and quick actions. Shown to administrators; each of them chooses their indicators with “Customize” and can hide the widget in Screen Options."
+msgstr ""
+
+#: functions/dashboard-widget.php
+msgid "Show the widget on the WordPress dashboard"
+msgstr ""
+
+#: functions/dashboard-widget.php
+msgid "Open the WordPress dashboard →"
+msgstr ""
+
+#: functions/tools.php
+msgid "Dashboard widget saved."
+msgstr ""
+
+#. 1: audit category (Performance…), 2: device (Mobile, Desktop)
+#: functions/dashboard-widget.php
+msgid "%1$s · %2$s"
+msgstr ""
+
+#: functions/dashboard-widget.php
+msgid "No data yet"
+msgstr ""
+
+#. %s: indicator name
+#: functions/dashboard-widget.php
+msgid "Add “%s” to the widget"
+msgstr ""
+
+#. %s: indicator name
+#: functions/dashboard-widget.php
+msgid "Remove “%s” from the widget"
+msgstr ""
+
+#: functions/dashboard-widget.php
+msgid "Drag the indicators to reorder them, or drag one from the list below into the widget. Changes are saved as you go."
+msgstr ""
+
+#: functions/dashboard-widget.php
+msgid "Drag indicators here"
+msgstr ""
+
+#: functions/dashboard-widget.php
+msgid "Indicators shown"
+msgstr ""
+
+#: functions/dashboard-widget.php
+msgid "Available indicators"
+msgstr ""
+
+#: functions/dashboard-widget.php
+msgid "All indicators are in the widget."
+msgstr ""
+
+#: functions/dashboard-widget.php
+msgid "Saved"
+msgstr ""
+
+#: functions/dashboard-widget.php
+msgid "Could not save. Try again."
+msgstr ""
+
+#: functions/dashboard-widget.php
+msgid "Restore defaults"
+msgstr ""
+
+#: functions/dashboard-widget.php
+msgid "Choose the indicators"
+msgstr ""
