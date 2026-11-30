@@ -4560,6 +4560,81 @@ a.optimizr-track__day-btn:focus {
     border-radius: 2px;
 }
 
+/* Évolution d'une page par rapport à la période précédente */
+
+.optimizr-track__pagecount {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 10px;
+}
+
+.optimizr-track__pagecount .optimizr-track__trend {
+    font-size: 12px;
+}
+
+/* Jours de la semaine */
+
+.optimizr-track__week {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 6px;
+}
+
+.optimizr-track__weekday {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+}
+
+.optimizr-track__weekday b {
+    color: var(--o-muted);
+    font-size: 12px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+}
+
+.optimizr-track__weekbar {
+    display: flex;
+    align-items: flex-end;
+    width: 100%;
+    height: 72px;
+    border-bottom: 1px solid var(--o-border);
+}
+
+.optimizr-track__weekname {
+    color: var(--o-muted);
+    font-size: 11px;
+}
+
+.optimizr-track__weekday.is-best b,
+.optimizr-track__weekday.is-best .optimizr-track__weekname {
+    color: var(--o-text);
+    font-weight: 650;
+}
+
+.optimizr .optimizr-track__weeknote {
+    margin: 14px 0 0;
+    color: var(--o-muted);
+    font-size: 13px;
+}
+
+.optimizr-track__weeknote strong {
+    color: var(--o-text);
+}
+
+/* Ce que Google ne voit pas : part sans consentement par action et par page */
+
+.optimizr .optimizr-track__day-list + .optimizr-track__day-label {
+    margin-top: 18px;
+}
+
+.optimizr-track__hidden .optimizr-track__consent-bar {
+    grid-column: 1 / -1;
+    height: 4px;
+    background: var(--o-border-soft);
+}
+
 /* Points à vérifier */
 
 .optimizr-track__alert {

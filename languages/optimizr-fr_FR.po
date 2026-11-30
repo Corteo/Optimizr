@@ -4358,3 +4358,51 @@ msgstr "Aucune conversion ne correspond à ce filtre sur la période."
 #: functions/tracking.php
 msgid "Open the page %s in a new tab"
 msgstr "Ouvrir la page %s dans un nouvel onglet"
+
+#. translators: 1: number of conversions over the previous period, 2: number of days
+#: functions/tracking.php
+msgid "%1$s over the previous %2$d days"
+msgstr "%1$s sur les %2$d jours précédents"
+
+#: functions/tracking.php
+msgctxt "page with no conversion over the previous period"
+msgid "new"
+msgstr "nouveau"
+
+#: functions/tracking.php
+msgid "Days of the week"
+msgstr "Jours de la semaine"
+
+#: functions/tracking.php
+msgid "average per day"
+msgstr "moyenne par jour"
+
+#. translators: 1: day of the week, 2: average number of conversions, 3: number of conversions, 4: number of such days over the period
+#: functions/tracking.php
+msgid "%1$s: %2$s on average (%3$s over %4$d day)"
+msgid_plural "%1$s: %2$s on average (%3$s over %4$d days)"
+msgstr[0] "%1$s : %2$s en moyenne (%3$s sur %4$d jour)"
+msgstr[1] "%1$s : %2$s en moyenne (%3$s sur %4$d jours)"
+
+#. translators: 1: best day of the week, 2: its average number of conversions, 3: quietest day of the week, 4: its average number of conversions
+#: functions/tracking.php
+msgid "Best day: <strong>%1$s</strong>, with %2$s conversions on average. Quietest: %3$s (%4$s)."
+msgstr "Meilleur jour : le <strong>%1$s</strong>, avec %2$s conversions en moyenne. Le plus calme : le %3$s (%4$s)."
+
+#: functions/tracking.php
+msgid "What Google does not see"
+msgstr "Ce que Google ne voit pas"
+
+#. translators: %s: percentage
+#: functions/tracking.php
+msgid "%s on average"
+msgstr "%s en moyenne"
+
+#. translators: 1: conversions without consent, 2: conversions whose consent is known
+#: functions/tracking.php
+msgid "%1$s out of %2$s"
+msgstr "%1$s sur %2$s"
+
+#: functions/tracking.php
+msgid "Share of conversions from visitors who refused cookies: Google Analytics and Google Ads count the rest only."
+msgstr "Part des conversions de visiteurs qui ont refusé les cookies : Google Analytics et Google Ads ne comptent que le reste."

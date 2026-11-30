@@ -2,7 +2,7 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Optimizr 7.27.0\n"
+"Project-Id-Version: Optimizr 7.29.0\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -4345,4 +4345,52 @@ msgstr ""
 #. translators: %s: path of a page, e.g. "/contact"
 #: functions/tracking.php
 msgid "Open the page %s in a new tab"
+msgstr ""
+
+#. translators: 1: number of conversions over the previous period, 2: number of days
+#: functions/tracking.php
+msgid "%1$s over the previous %2$d days"
+msgstr ""
+
+#: functions/tracking.php
+msgctxt "page with no conversion over the previous period"
+msgid "new"
+msgstr ""
+
+#: functions/tracking.php
+msgid "Days of the week"
+msgstr ""
+
+#: functions/tracking.php
+msgid "average per day"
+msgstr ""
+
+#. translators: 1: day of the week, 2: average number of conversions, 3: number of conversions, 4: number of such days over the period
+#: functions/tracking.php
+msgid "%1$s: %2$s on average (%3$s over %4$d day)"
+msgid_plural "%1$s: %2$s on average (%3$s over %4$d days)"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: best day of the week, 2: its average number of conversions, 3: quietest day of the week, 4: its average number of conversions
+#: functions/tracking.php
+msgid "Best day: <strong>%1$s</strong>, with %2$s conversions on average. Quietest: %3$s (%4$s)."
+msgstr ""
+
+#: functions/tracking.php
+msgid "What Google does not see"
+msgstr ""
+
+#. translators: %s: percentage
+#: functions/tracking.php
+msgid "%s on average"
+msgstr ""
+
+#. translators: 1: conversions without consent, 2: conversions whose consent is known
+#: functions/tracking.php
+msgid "%1$s out of %2$s"
+msgstr ""
+
+#: functions/tracking.php
+msgid "Share of conversions from visitors who refused cookies: Google Analytics and Google Ads count the rest only."
 msgstr ""

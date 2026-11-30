@@ -96,6 +96,7 @@ When you turn it on, Optimizr writes wp-content/advanced-cache.php, adds define(
 * Tracking tab: hovering a bar of the chart shows a tooltip with the date, the total, the gap with the period average, the detail by action, sales and the conversions Google does not see.
 * Tracking tab: clicking a bar opens the details of that day (of that week over 90 days) under the chart: by action, by page, compared with the period average and the week before.
 * Tracking tab: clicking a family, an action or a page filters the chart, the totals and the lists. Filters combine, show as labels above the summary and are removed with one click. The view is kept in the page address, so it can be bookmarked or shared.
+* Tracking tab: new "Days of the week" card (average per day, best and quietest day), new "What Google does not see" card (actions and pages with the highest share of conversions from visitors who refused cookies), change of each page compared with the previous period, and WooCommerce purchase steps in the details of a day.
 
 = 7.27.0 =
 * New: a "Give feedback" button in the Optimizr settings header sends a message (problem, idea, question) to the plugin author by email, with optional technical information (site address, versions, theme, language, active modules) and an optional reply address. Nothing is sent until you click "Send".
