@@ -4,6 +4,18 @@ Toutes les évolutions notables d'Optimizr sont consignées ici.
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et la numérotation suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
+## [7.28.0] - 2026-11-30
+
+### Ajouté
+- **Indicateurs de suivi dans le widget du tableau de bord WordPress** (`functions/dashboard-widget.php`). Ils reprennent les chiffres de l'onglet Suivi sur les 30 derniers jours, avec l'évolution par rapport aux 30 jours précédents, et mènent à l'onglet Suivi. On les ajoute avec « Personnaliser », comme les autres indicateurs ; leur nom commence par « Suivi : » dans la liste.
+  - **Conversions** (affiché d'office) : toutes les conversions, étapes d'achat exclues.
+  - **Contacts**, **Rendez-vous et visites**, **Engagement** : conversions de chaque famille d'actions.
+  - **Invisibles pour Google Analytics** : part des conversions de visiteurs qui ont refusé la mesure d'audience.
+  - **Ventes** (WooCommerce, affiché d'office) : montant hors livraison et taxes, et nombre de commandes.
+  - **Suivi : points à vérifier** : nombre de points de l'onglet Suivi (formulaire qui ne reçoit plus rien, action jamais vue…), avec le premier en détail.
+  - Une seule lecture de la table des conversions par affichage du widget, quel que soit le nombre d'indicateurs de suivi choisis. Optimizr Pro 1.29.0 ajoute les visites et la première source de visites de Google Analytics.
+- Les indicateurs « affichés d'office » ne s'ajoutent qu'aux comptes qui n'ont pas encore personnalisé leur widget : un choix déjà fait n'est pas modifié.
+
 ## [7.27.0] - 2026-11-30
 
 ### Ajouté
