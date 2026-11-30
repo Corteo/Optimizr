@@ -100,6 +100,9 @@ When you turn it on, Optimizr writes wp-content/advanced-cache.php, adds define(
 * Tracking tab: each conversion now also records the type of device (mobile, tablet, computer), the time of day and what was used on the site (number called, file downloaded, form sent, button text). Still no cookie, nothing written in the browser and nothing about the visitor. New "Devices" card (click a device to filter), "Hours" card (hours of the day, then day of the week by three-hour slot) and "What is used" card; the details of a day show what was used and the hours. Earlier conversions are kept, without these details.
 * Tracking tab: when another plugin provides visits (Optimizr Pro reads them from Google Analytics 4), a visits curve under the chart, the conversion rate in the tooltip and in the day details, Visits and Rate columns in "Pages that convert", and where the visits of the day came from. Under each page, the Google searches that lead to it when a plugin provides them (Optimizr Pro: Search Console). New `haptic_tracking_visits` and `haptic_tracking_page_queries` filters. Optimizr itself still counts no visit and sets no cookie.
 
+= 7.28.0 =
+* New: tracking indicators for the WordPress dashboard widget (last 30 days, with the change against the previous 30 days): conversions (shown by default), contacts, appointments and visits, engagement, share of conversions unseen by Google Analytics, sales and orders (WooCommerce, shown by default) and tracking items to check. Choose them with "Customize".
+
 = 7.27.0 =
 * New: a "Give feedback" button in the Optimizr settings header sends a message (problem, idea, question) to the plugin author by email, with optional technical information (site address, versions, theme, language, active modules) and an optional reply address. Nothing is sent until you click "Send".
 

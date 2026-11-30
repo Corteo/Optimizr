@@ -4566,3 +4566,34 @@ msgid "%s click from Google over the period"
 msgid_plural "%s clicks from Google over the period"
 msgstr[0] ""
 msgstr[1] ""
+
+#: functions/dashboard-widget.php
+msgid "Unseen by Google Analytics"
+msgstr ""
+
+#: functions/dashboard-widget.php
+msgid "Tracking: items to check"
+msgstr ""
+
+#. %s: number of conversions
+#: functions/dashboard-widget.php
+msgid "%s conversion, last 30 days"
+msgid_plural "%s conversions, last 30 days"
+msgstr[0] ""
+msgstr[1] ""
+
+#. %s: number of orders
+#: functions/dashboard-widget.php
+msgid "%s order, last 30 days"
+msgid_plural "%s orders, last 30 days"
+msgstr[0] ""
+msgstr[1] ""
+
+#: functions/dashboard-widget.php
+msgid "Every tracked action is coming in."
+msgstr ""
+
+#. %s: tracking figure (Conversions, Contacts…)
+#: functions/dashboard-widget.php
+msgid "Tracking: %s"
+msgstr ""
