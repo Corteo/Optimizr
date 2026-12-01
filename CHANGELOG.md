@@ -4,6 +4,29 @@ Toutes les évolutions notables d'Optimizr sont consignées ici.
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et la numérotation suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
+## [7.33.0] - 2026-12-01
+
+Point F12 de l'audit du 1er décembre : les clés d'API étaient enregistrées en clair dans la base de données.
+
+### Ajouté
+- **Les clés d'API sont chiffrées dans la base de données** (`functions/secrets.php`, nouveau). Une clé d'API est un réglage comme un autre, rangé dans la table des options de WordPress. En clair, elle se lit dans une sauvegarde de la base, dans un export SQL, ou par une faille d'un autre plugin. Elle est maintenant chiffrée avant d'être enregistrée (AES-256-GCM), avec une clé tirée des clés de sécurité de `wp-config.php`, qui ne sont pas dans la base : celui qui n'a que la base ne peut plus lire les clés d'API.
+- Dans Optimizr, cela concerne la **clé Google de l'onglet Audit** (PageSpeed Insights). Optimizr Pro 1.34.4 y ajoute les siennes : fournisseurs d'IA, avis Google (Places) et jeton Cloudflare.
+- Filtre `haptic_secret_options` : une extension y déclare ses propres réglages à chiffrer.
+- Test automatique `tests/secrets.php` (39 vérifications), qui reproduit le parcours d'enregistrement de WordPress.
+
+### Comment ça marche
+- Rien ne change dans le reste du code ni dans l'interface : `get_option()` rend la clé en clair, `update_option()` la chiffre. Le chiffrement est branché sur deux filtres de WordPress (`option_…` à la lecture, `sanitize_option_…` à l'écriture, après la fonction de nettoyage du réglage).
+- Les clés déjà enregistrées sont chiffrées toutes seules, à la première page d'administration affichée après la mise à jour.
+- Une clé laissée telle quelle dans le formulaire ne provoque aucune écriture en base.
+
+### À savoir
+- **Si les clés de sécurité de `wp-config.php` changent** (régénération des clés, site recopié avec un autre `wp-config.php`), les clés d'API ne sont plus lisibles : les fonctions concernées se comportent comme si aucune clé n'était saisie, et il faut les ressaisir. C'est déjà le cas de la clé du compte de service Google Search Console d'Optimizr Pro.
+- **Retour à une version précédente d'Optimizr** : elle ne sait pas lire une clé chiffrée, il faut aussi ressaisir les clés.
+- L'export des réglages contient toujours la clé en clair quand on le demande (case à cocher), pour pouvoir l'importer sur un autre site ; à l'import, elle est chiffrée avec les clés du nouveau site.
+- Sans OpenSSL sur le serveur (rare), les clés restent en clair, comme avant.
+- Ce chiffrement protège contre la lecture de la base seule. Il ne protège pas contre quelqu'un qui a accès aux fichiers du site, puisque la clé de chiffrement s'y trouve.
+- Vérifié sur un site de test : clés en clair chiffrées à la première page d'administration, champ laissé vide (clé gardée, base inchangée), nouvelle clé, suppression, export avec et sans clés, import, lecture par les modules.
+
 ## [7.32.4] - 2026-12-01
 
 Trois points « faibles » de l'audit du 1er décembre (F5, F6 et F16).
