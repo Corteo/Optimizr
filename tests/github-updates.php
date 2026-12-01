@@ -54,6 +54,11 @@ function apply_filters($hook, $value)
     return $value;
 }
 
+function plugins_url($path, $plugin)
+{
+    return 'https://exemple.test/wp-content/plugins/' . basename(dirname($plugin)) . '/' . $path;
+}
+
 function plugin_basename($file)
 {
     return 'optimizr/optimizr.php';
@@ -276,6 +281,10 @@ $release = haptic_github_parse_release(test_release('7.40.0'));
 
 $result = haptic_github_apply_release(test_transient(), $release);
 test_same(['https://github.com/Corteo/Optimizr', '7.40.0', $release['package']], [$result->response[TEST_BASE]->id, $result->response[TEST_BASE]->new_version, $result->response[TEST_BASE]->package], 'release plus récente : proposée, avec l\'archive de GitHub');
+// Logo de la mise à jour (Tableau de bord › Mises à jour) : celui livré avec le plugin, qui existe bien sur le disque
+$logo = 'https://exemple.test/wp-content/plugins/optimizr/images/optimizr-icon.svg';
+test_same(['svg' => $logo, 'default' => $logo], $result->response[TEST_BASE]->icons, 'mise à jour proposée : logo du plugin');
+test_same(true, is_file(dirname(__DIR__) . '/images/optimizr-icon.svg'), 'le fichier du logo est livré avec le plugin');
 test_same('2.0', $result->response['autre/autre.php']->new_version, 'les autres extensions ne sont pas touchées');
 
 // Le nom « optimizr » pris par une autre extension sur WordPress.org

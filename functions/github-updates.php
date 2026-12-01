@@ -195,6 +195,19 @@ function haptic_github_is_our_item($item)
     return is_object($item) && strpos((string) ($item->id ?? ''), 'github.com/' . HAPTIC_OPTIMIZR_GITHUB_REPO) !== false;
 }
 
+/**
+ * Logo affiché par WordPress à côté d'une mise à jour proposée (Tableau de bord › Mises à jour). Pour une extension
+ * de WordPress.org, il vient de WordPress.org ; ici, c'est le logo livré avec le plugin (images/optimizr-icon.svg),
+ * servi par le site lui-même. WordPress prend dans l'ordre « svg », « 2x », « 1x », « default ».
+ *
+ * @return array
+ */
+function haptic_github_icons()
+{
+    $icon = plugins_url('images/optimizr-icon.svg', HAPTIC_OPTIMIZR_FILE);
+    return ['svg' => $icon, 'default' => $icon];
+}
+
 /** Données de mise à jour au format attendu par WordPress (transient update_plugins). */
 function haptic_github_update_item(array $release)
 {
@@ -208,7 +221,7 @@ function haptic_github_update_item(array $release)
         'package'       => $release['package'],
         'requires'      => '6.2',
         'requires_php'  => '7.4',
-        'icons'         => [],
+        'icons'         => haptic_github_icons(),
         'banners'       => [],
         'compatibility' => new stdClass(),
     ];
