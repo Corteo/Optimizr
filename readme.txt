@@ -4,7 +4,7 @@ Tags: seo, cookies, gdpr, security, cache
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 7.30.0
+Stable tag: 7.30.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -101,6 +101,11 @@ You choose when deactivating the plugin, or in the Tools tab. By default, settin
 When you turn it on, Optimizr writes wp-content/advanced-cache.php, adds define('WP_CACHE', true); to wp-config.php and stores pages in wp-content/cache/optimizr. The browser cache rules go into a "# BEGIN Optimizr Cache" block of .htaccess. All of this is removed when you turn the feature, the module or the plugin off. If another cache plugin is active, the page cache stays off.
 
 == Changelog ==
+
+= 7.30.1 =
+* Security, Tracking tab: the public counter that receives each conversion is hardened against robots. It now only accepts the actions tracked on the site, and only pages the site really served (the page path is signed by the site; without a signature, only the home page and published content are accepted).
+* Tracking tab: the limit of 30 signals per minute now follows the visitor's address behind Cloudflare or a proxy declared in the Security tab, instead of the proxy's address shared by every visitor (real conversions could be lost).
+* Tracking tab: at most 2,000 rows are created per day in the counting table. Beyond that, conversions are still counted without device, time or element, and the Tracking tab says so in its points to check.
 
 = 7.30.0 =
 * Banner colors (background, preferences panel, Accept, Deny and Customize buttons) can now be chosen in the Cookies tab, with the readability ratio of each button. They apply with the "Banner colors" appearance.

@@ -34,6 +34,9 @@ if (!defined('ABSPATH')) {
 
 const HAPTIC_TRACKING_DB_VERSION = '2';
 const HAPTIC_TRACKING_RETENTION_DAYS = 400;
+// Lignes créées par jour dans la table (filtre haptic_tracking_daily_rows). Au-delà, les conversions restent
+// comptées sans appareil, heure ni élément ; au double, seules les lignes déjà créées ce jour-là sont incrémentées.
+const HAPTIC_TRACKING_DAILY_ROWS = 2000;
 
 function haptic_tracking_table()
 {
@@ -122,7 +125,7 @@ function haptic_tracking_install()
 }
 
 add_filter('haptic_settings_internal_options', function ($options) {
-    return array_merge($options, ['haptic_tracking_db', 'haptic_tracking_since', 'haptic_tracking_detail_since']);
+    return array_merge($options, ['haptic_tracking_db', 'haptic_tracking_since', 'haptic_tracking_detail_since', 'haptic_tracking_secret', 'haptic_tracking_capped']);
 });
 
 /* ---------- Enregistrement ---------- */
@@ -159,7 +162,48 @@ function haptic_tracking_record($action, $page, $consent, $value = 0.0, array $d
     if (!haptic_tracking_has_detail()) {
         haptic_tracking_install();
     }
-    if (!haptic_tracking_has_detail()) {
+    if (!haptic_tracking_ready()) {
+        return;
+    }
+
+    // Plafond du jour : un robot ne peut pas faire grossir la table sans fin en variant page, heure et élément
+    $limit = max(1, (int) apply_filters('haptic_tracking_daily_rows', HAPTIC_TRACKING_DAILY_ROWS));
+    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- nombre de lignes du jour, lu à chaque conversion (clé primaire)
+    $rows = (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i WHERE day = %s', haptic_tracking_table(), current_time('Y-m-d')));
+    $has_detail = haptic_tracking_has_detail();
+    if ($rows >= $limit && get_option('haptic_tracking_capped') !== current_time('Y-m-d')) {
+        // Noté une fois par jour, pour le point à vérifier de l'onglet Suivi (haptic_tracking_alerts())
+        update_option('haptic_tracking_capped', current_time('Y-m-d'), false);
+    }
+    if ($rows >= 2 * $limit) {
+        // Plus aucune ligne créée aujourd'hui : seule une ligne déjà là (sans détail) est incrémentée
+        if ($has_detail) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- compteur propre au plugin
+            $wpdb->query($wpdb->prepare(
+                'UPDATE %i SET hits = hits + 1, value = value + %f
+                 WHERE day = %s AND action = %s AND page = %s AND consent = %d AND device = 0 AND hour = -1 AND element_key = 0',
+                haptic_tracking_table(),
+                $value,
+                current_time('Y-m-d'),
+                $action,
+                $page,
+                $consent
+            ));
+        } else {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- compteur propre au plugin
+            $wpdb->query($wpdb->prepare(
+                'UPDATE %i SET hits = hits + 1, value = value + %f WHERE day = %s AND action = %s AND page = %s AND consent = %d',
+                haptic_tracking_table(),
+                $value,
+                current_time('Y-m-d'),
+                $action,
+                $page,
+                $consent
+            ));
+        }
+        return;
+    }
+    if (!$has_detail) {
         // Table restée en version 1 (mise à jour impossible pour l'instant) : le compte, sans le détail
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- compteur propre au plugin, incrémenté en une requête
         $wpdb->query($wpdb->prepare(
@@ -175,7 +219,15 @@ function haptic_tracking_record($action, $page, $consent, $value = 0.0, array $d
         return;
     }
     $device = (int) ($detail['device'] ?? 0);
+    $device = $device >= 1 && $device <= 3 ? $device : 0;
+    $hour = (int) current_time('G');
     $element = haptic_tracking_clean_element($detail['element'] ?? '');
+    if ($rows >= $limit) {
+        // Plafond atteint : la conversion reste comptée, sans appareil, heure ni élément (moins de lignes possibles)
+        $device = 0;
+        $hour = -1;
+        $element = '';
+    }
     // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- compteur propre au plugin, incrémenté en une requête
     $wpdb->query($wpdb->prepare(
         'INSERT INTO %i (day, action, page, consent, device, hour, element, element_key, hits, value) VALUES (%s, %s, %s, %d, %d, %d, %s, %d, 1, %f)
@@ -185,8 +237,8 @@ function haptic_tracking_record($action, $page, $consent, $value = 0.0, array $d
         $action,
         $page,
         $consent,
-        $device >= 1 && $device <= 3 ? $device : 0,
-        (int) current_time('G'),
+        $device,
+        $hour,
         $element,
         $element === '' ? 0 : crc32($element),
         $value
@@ -203,13 +255,80 @@ function haptic_tracking_clean_page($raw)
     return function_exists('mb_substr') ? mb_substr($path, 0, 190) : substr($path, 0, 190);
 }
 
+/** Secret propre au site, qui sert à signer le chemin des pages. Créé à la première utilisation, jamais exporté. */
+function haptic_tracking_secret()
+{
+    $secret = get_option('haptic_tracking_secret');
+    if (!is_string($secret) || strlen($secret) < 32) {
+        // add_option() n'écrit rien si un autre visiteur vient de créer le secret : il est relu ensuite
+        add_option('haptic_tracking_secret', wp_generate_password(64, false));
+        $secret = (string) get_option('haptic_tracking_secret');
+    }
+    return $secret;
+}
+
+/**
+ * Signature du chemin d'une page, écrite dans la page par le site (functions/conversions.php) et renvoyée avec chaque
+ * signal. Elle prouve que le chemin vient d'une page servie par ce site, sans rien dire du visiteur. Elle ne dépend
+ * ni du jour ni du visiteur : une page gardée en cache garde une signature valable.
+ */
+function haptic_tracking_page_signature($page)
+{
+    return substr(hash_hmac('sha256', (string) $page, haptic_tracking_secret()), 0, 20);
+}
+
+/** Le chemin mène-t-il à l'accueil ou à un contenu publié du site ? */
+function haptic_tracking_known_page($page)
+{
+    $home = (string) wp_parse_url(home_url('/'), PHP_URL_PATH);
+    if (rtrim($page, '/') === rtrim($home, '/')) {
+        return true;
+    }
+    $parts = wp_parse_url(home_url('/'));
+    if (empty($parts['host'])) {
+        return false;
+    }
+    $origin = ($parts['scheme'] ?? 'https') . '://' . $parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : '');
+    $post_id = url_to_postid($origin . $page);
+    return $post_id > 0 && get_post_status($post_id) === 'publish';
+}
+
+/**
+ * Chemin de page à compter pour un signal, ou null si le signal est à refuser.
+ *
+ * - Chemin signé par le site (cas normal) : gardé tel quel, c'est le site qui l'a écrit.
+ * - Sans signature valable (page gardée en cache par un autre outil depuis une version antérieure à la 7.30.1) :
+ *   accepté seulement s'il mène à l'accueil ou à un contenu publié.
+ * - Sinon refusé : un robot ne peut plus créer de lignes avec des adresses inventées.
+ *
+ * @param mixed  $raw       valeur reçue du navigateur
+ * @param string $signature signature reçue (20 caractères hexadécimaux)
+ */
+function haptic_tracking_page_allowed($raw, $signature)
+{
+    if (!is_string($raw) || $raw === '' || strlen($raw) > 1000) {
+        return null;
+    }
+    if (is_string($signature) && $signature !== '' && hash_equals(haptic_tracking_page_signature($raw), $signature)) {
+        return $raw;
+    }
+    $page = haptic_tracking_clean_page($raw);
+    return haptic_tracking_known_page($page) ? $page : null;
+}
+
 /**
  * Limite les signaux d'une même adresse IP : 30 par minute. L'adresse n'est gardée que hachée, le temps de la
- * minute (transient), jamais avec les comptes.
+ * minute (transient), jamais avec les comptes. Avec le module Sécurité, l'adresse est celle du visiteur même
+ * derrière Cloudflare ou un proxy déclaré dans l'onglet Sécurité (haptic_sec_client_ip()) : sans cela, tous les
+ * visiteurs partageraient l'adresse du proxy, et sa limite.
  */
 function haptic_tracking_throttled()
 {
-    $ip = isset($_SERVER['REMOTE_ADDR']) ? sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'])) : '';
+    if (function_exists('haptic_sec_client_ip')) {
+        $ip = haptic_sec_client_ip();
+    } else {
+        $ip = isset($_SERVER['REMOTE_ADDR']) ? sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'])) : '';
+    }
     $key = 'haptic_conv_rate_' . substr(hash_hmac('sha256', $ip . gmdate('YmdHi'), wp_salt('nonce')), 0, 20);
     $count = (int) get_transient($key);
     if ($count >= 30) {
@@ -1010,6 +1129,16 @@ function haptic_tracking_alerts(array $report, array $history)
 
     if (!get_option('haptic_option_enable_tarteaucitron')) {
         $alerts[] = ['bad', __('The consent banner is off', 'optimizr'), __('No conversion is detected or counted while it is off.', 'optimizr'), haptic_admin_tab_url('cookies')];
+    }
+
+    // Plafond de lignes atteint ces 7 derniers jours (haptic_tracking_record()) : robot, ou site très actif
+    $capped = (string) get_option('haptic_tracking_capped');
+    if ($capped !== '' && strtotime($capped) && (strtotime($today) - strtotime($capped)) / DAY_IN_SECONDS < 7) {
+        $alerts[] = ['warn', __('Unusually many conversion signals', 'optimizr'), sprintf(
+            /* translators: %s: date */
+            __('On %s, the daily limit of the counting table was reached: conversions were still counted, but without device, time or element, and the last ones may have been ignored. A robot is probably calling the counter. If your site really is that busy, a developer can raise the limit (haptic_tracking_daily_rows filter).', 'optimizr'),
+            date_i18n(get_option('date_format'), strtotime($capped))
+        ), ''];
     }
 
     foreach ($report['rows'] as $key => $row) {

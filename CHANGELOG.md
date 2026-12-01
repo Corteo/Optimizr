@@ -4,6 +4,26 @@ Toutes les évolutions notables d'Optimizr sont consignées ici.
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et la numérotation suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
+## [7.30.1] - 2026-12-01
+
+Durcissement du compteur de conversions de l'onglet Suivi (point M1 de l'audit du 1er décembre).
+
+### Sécurité
+- **Le compteur public des conversions n'accepte plus n'importe quel signal** (`functions/conversions.php`, `functions/tracking.php`). À chaque conversion, le navigateur du visiteur prévient le site par un appel ouvert à tous : la page peut venir du cache, il ne peut donc y avoir ni connexion ni jeton à durée limitée. Jusqu'ici, un robot pouvait envoyer n'importe quelle action connue, même non suivie sur le site, avec une adresse de page et un élément inventés. Chaque combinaison créait une ligne gardée 400 jours : de quoi fausser l'onglet Suivi et faire grossir la table. Quatre garde-fous le bornent maintenant :
+  - **actions suivies seulement** : une action qui n'est pas cochée dans l'assistant campagnes est refusée (`haptic_conversions_enabled_actions()`), de même que tout signal quand le bandeau de cookies est désactivé ;
+  - **pages du site seulement** : le site écrit dans chaque page son chemin et une signature de ce chemin (`haptic_tracking_page_signature()`, calculée avec un secret propre au site). Le compteur ne garde le chemin que si la signature est bonne. Elle ne dépend ni du jour ni du visiteur : elle reste valable dans une page en cache et ne dit rien de celui qui la lit. Sans signature (page gardée par un cache externe depuis une version antérieure), seuls l'accueil et les contenus publiés sont acceptés. Une adresse inventée est refusée ;
+  - **limite par visiteur et non par proxy** : les 30 signaux par minute sont comptés pour l'adresse du visiteur, lue comme le fait le module Sécurité derrière Cloudflare ou un proxy déclaré dans son onglet (`haptic_sec_client_ip()`). Avant, tous les visiteurs d'un site derrière Cloudflare partageaient la même limite, et de vraies conversions pouvaient être perdues ;
+  - **plafond de lignes par jour** : 2 000 lignes créées par jour au plus (filtre `haptic_tracking_daily_rows`). Au-delà, les conversions restent comptées, sans appareil, heure ni élément. Au double, seules les lignes déjà créées ce jour-là sont incrémentées.
+- Un robot qui recopie la signature d'une vraie page peut encore gonfler le compte de cette page, dans la limite de 30 signaux par minute et par adresse : c'est le prix d'un compteur sans cookie ni identifiant. Il ne peut plus créer de lignes à volonté.
+
+### Ajouté
+- **Point à vérifier « Signaux de conversion inhabituellement nombreux »** dans l'onglet Suivi, pendant sept jours après un jour où le plafond a été atteint.
+- **Premier test automatique** (`tests/tracking-signal.php`, lancé par `bin/run-tests.sh` et par l'intégration continue de PHP 7.4 à PHP 8.4) : 30 vérifications sur les actions acceptées, la signature des pages, les adresses refusées et la limite par adresse. Le dossier `tests/` n'est ni dans l'archive des releases ni dans la version WordPress.org.
+
+### Modifié
+- `js/optimizr-conversions.js` envoie le chemin et la signature écrits par le site au lieu de l'adresse lue dans le navigateur.
+- Vérifié sur un site de test : signal normal compté, action non suivie, adresse inventée et fausse signature refusées, 31e signal de la minute refusé, plafond de lignes respecté.
+
 ## [7.30.0] - 2026-12-01
 
 Corrections demandées par la revue de WordPress.org. Elles avaient été préparées pour la 7.9.0 (PR 37) et n'étaient jamais arrivées dans le code publié : l'audit du 1er décembre l'a relevé. Elles sont reprises ici sur la version actuelle.
