@@ -4,6 +4,21 @@ Toutes les évolutions notables d'Optimizr sont consignées ici.
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et la numérotation suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
+## [7.32.2] - 2026-12-01
+
+Défaut trouvé pendant les corrections de l'audit, hors de sa liste. Il ne concerne que les sites qui ont Optimizr Pro et un identifiant Microsoft Clarity saisi dans l'onglet Cookies.
+
+### Corrigé
+- **Microsoft Clarity était chargé sans l'accord du visiteur** (`functions/cookies.php`). Clarity enregistre le parcours du visiteur sur la page (clics, défilement, mouvements de souris) : c'est un service qui demande un accord. Or il se chargeait dès l'arrivée sur le site, avant toute réponse au bandeau, et encore après un clic sur « Tout refuser ». Dans les deux cas, le site annonçait en plus à Clarity que le visiteur avait donné son accord (`clarity("consent")`), ce qui l'autorise à déposer ses cookies.
+- La cause : Optimizr activait le « Bing Consent Mode » de Tarteaucitron (`bingConsentMode`). Dans Tarteaucitron 1.21.0, ce mode fait charger Clarity à chaque visite, quel que soit le choix du visiteur. Ce réglage est maintenant coupé. Clarity est chargé une fois que le visiteur l'a accepté, et seulement là, comme l'annonçait déjà la documentation d'Optimizr Pro.
+
+### À savoir
+- La correction est dans Optimizr : elle vaut pour toutes les versions d'Optimizr Pro, sans le mettre à jour.
+- Le nombre de sessions enregistrées dans Clarity va baisser : seules les visites acceptées sont comptées. C'est le comportement attendu.
+- Le cache de pages est vidé à la mise à jour du plugin, comme à chaque mise à jour : les pages déjà en cache ne gardent pas l'ancien réglage.
+- Google Analytics 4 n'est pas concerné : il garde le Google Consent Mode v2, où la balise Google est chargée avant l'accord avec tous les consentements refusés, sans cookie.
+- Vérifié sur un site de test, dans un navigateur, avec un identifiant Clarity : aucune requête vers `clarity.ms` avant la réponse ni après un refus, une requête après l'accord. Avant la correction : une requête dans les trois cas.
+
 ## [7.32.1] - 2026-12-01
 
 Point M7 de l'audit du 1er décembre, côté gratuit : deux parties sensibles du code n'avaient aucun test automatique. Rien ne change sur les sites, le code du plugin est identique à celui de la 7.32.0. Ce qui change : ces deux parties sont maintenant vérifiées à chaque modification, de PHP 7.4 à PHP 8.4.

@@ -4,7 +4,7 @@ Tags: seo, cookies, gdpr, security, cache
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 7.32.1
+Stable tag: 7.32.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -101,6 +101,9 @@ You choose when deactivating the plugin, or in the Tools tab. By default, settin
 When you turn it on, Optimizr writes wp-content/advanced-cache.php, adds define('WP_CACHE', true); to wp-config.php and stores pages in wp-content/cache/optimizr. The browser cache rules go into a "# BEGIN Optimizr Cache" block of .htaccess. All of this is removed when you turn the feature, the module or the plugin off. If another cache plugin is active, the page cache stays off.
 
 == Changelog ==
+
+= 7.32.2 =
+* Fixed, cookie banner with Optimizr Pro: Microsoft Clarity was loaded before the visitor answered the banner, and even after a refusal. It is now loaded only once the visitor has accepted it.
 
 = 7.32.1 =
 * Maintenance: new automated tests for two-factor authentication codes and for the files used by the page cache. Nothing changes on your site.

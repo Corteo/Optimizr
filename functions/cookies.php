@@ -421,7 +421,9 @@ function haptic_tarteaucitron_inline_script()
         'mandatory'               => true,
         'mandatoryCta'            => true,
         'googleConsentMode'       => true, // Google Consent Mode v2 (Google Ads, GA4)
-        'bingConsentMode'         => true, // Bing Consent Mode (Clarity, Bing Ads)
+        // Bing Consent Mode coupé (7.32.2) : avec lui, le service Clarity de Tarteaucitron (fourni par Optimizr Pro)
+        // se chargeait avant la réponse du visiteur et après un refus, en annonçant à Clarity un accord donné
+        'bingConsentMode'         => false,
         'softConsentMode'         => false,
         'dataLayer'               => false,
         'serverSide'              => false,
