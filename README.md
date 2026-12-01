@@ -6,7 +6,7 @@ Chaque fonctionnalité est un **module** que l'on active ou désactive depuis le
 
 Optimizr est la version gratuite, publiable sur WordPress.org. Les fonctionnalités avancées (redirections et journal des 404, types de contenu, SEO local, pages spéciales, assistant IA, sitemap, sécurité complète…) sont dans l'extension séparée **[Optimizr Pro](https://github.com/Corteo/Optimizr-pro)**, qui se branche sur Optimizr par ses points d'extension et reprend les réglages existants.
 
-**Version actuelle :** 7.34.0 · [Historique des versions](CHANGELOG.md)
+**Version actuelle :** 7.34.1 · [Historique des versions](CHANGELOG.md)
 
 Pour les administrateurs, un menu **Optimizr** dans la barre d'administration (sur le site comme dans l'administration) ouvre le tableau de bord du plugin et chacun de ses onglets, l'assistant de configuration et le suivi des campagnes.
 
@@ -294,7 +294,7 @@ Depuis 7.32.0 :
 
 - **Une seule source de mise à jour.** L'en-tête `Update URI: https://github.com/Corteo/Optimizr` de `optimizr.php` dit à WordPress que cette extension ne se met pas à jour depuis WordPress.org. Sans lui, WordPress.org répond pour toute extension dont le dossier s'appelle `optimizr` : une autre extension publiée là-bas sous ce nom aurait pu être installée à la place d'Optimizr. Par précaution, une réponse de WordPress.org pour ce dossier est aussi retirée par le code. `bin/build-wporg.sh` retire l'en-tête de la version WordPress.org.
 - **Secours si l'API GitHub refuse de répondre** (elle limite à 60 requêtes anonymes par heure et par adresse, ce qui arrive vite sur un hébergement mutualisé) : le numéro de la dernière release est lu sur la page publique `github.com/Corteo/Optimizr/releases/latest`, puis la présence de l'archive est vérifiée.
-- **Affichage sans attendre** : l'écran **Mises à jour** relit GitHub si la dernière lecture a plus de 5 minutes (toujours avec « Vérifier à nouveau »), l'écran **Extensions** si elle a plus d'une heure, et la release connue est inscrite à chaque lecture des mises à jour. GitHub a 5 secondes pour répondre sur un écran de l'administration, 10 dans une tâche planifiée.
+- **Affichage sans attendre** : l'écran **Mises à jour** relit GitHub si la dernière lecture a plus de 5 minutes (toujours avec « Vérifier à nouveau »), l'écran **Extensions** si elle a plus d'une heure, et la release connue est inscrite à chaque lecture des mises à jour. Le logo affiché à côté de la mise à jour est celui livré avec le plugin (`images/optimizr-icon.svg`). GitHub a 5 secondes pour répondre sur un écran de l'administration, 10 dans une tâche planifiée.
 
 Le jour où Optimizr est publié sur WordPress.org, les sites installés depuis GitHub y passeront par une dernière release GitHub faite de la version WordPress.org (sans l'en-tête ni ce fichier). Pour essayer une version de `main` sur un site de test, installez son zip à la main (Extensions › Ajouter une extension › Téléverser).
 

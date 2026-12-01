@@ -4,6 +4,16 @@ Toutes les évolutions notables d'Optimizr sont consignées ici.
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et la numérotation suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
+## [7.34.1] - 2026-12-01
+
+### Corrigé
+- **Le logo d'Optimizr manquait à côté d'une mise à jour proposée** (Tableau de bord › Mises à jour, version distribuée hors WordPress.org ; `functions/github-updates.php`, `haptic_github_icons()`). Pour une extension de WordPress.org, ce logo est fourni par WordPress.org. Pour Optimizr, dont les mises à jour viennent de GitHub, c'est le plugin qui décrit la mise à jour à WordPress, et il n'y indiquait aucun logo : WordPress affichait une case vide. Il indique maintenant le logo livré avec le plugin (`images/optimizr-icon.svg`), servi par le site lui-même, sans requête vers un autre serveur.
+
+### À savoir
+- Le logo apparaît une fois cette version installée : c'est la version en place sur le site qui décrit la mise à jour suivante. La mise à jour vers la 7.34.1 s'affiche donc encore sans logo ; les suivantes l'auront.
+- Rien ne change pour la version installée depuis WordPress.org, qui ne contient pas ce code.
+- `tests/github-updates.php` passe à 60 vérifications. Vérifié sur un site de test, sur l'écran des mises à jour.
+
 ## [7.34.0] - 2026-12-01
 
 Point F7 de l'audit du 1er décembre : trois détails du module SEO.
