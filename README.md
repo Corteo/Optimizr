@@ -6,7 +6,7 @@ Chaque fonctionnalité est un **module** que l'on active ou désactive depuis le
 
 Optimizr est la version gratuite, publiable sur WordPress.org. Les fonctionnalités avancées (redirections et journal des 404, types de contenu, SEO local, pages spéciales, assistant IA, sitemap, sécurité complète…) sont dans l'extension séparée **[Optimizr Pro](https://github.com/Corteo/Optimizr-pro)**, qui se branche sur Optimizr par ses points d'extension et reprend les réglages existants.
 
-**Version actuelle :** 7.32.4 · [Historique des versions](CHANGELOG.md)
+**Version actuelle :** 7.33.0 · [Historique des versions](CHANGELOG.md)
 
 Pour les administrateurs, un menu **Optimizr** dans la barre d'administration (sur le site comme dans l'administration) ouvre le tableau de bord du plugin et chacun de ses onglets, l'assistant de configuration et le suivi des campagnes.
 
@@ -87,7 +87,7 @@ Toutes les protections sont désactivées par défaut et s'activent une à une.
 ### Audit Lighthouse
 - Onglet **Audit** : scores de performance, d'accessibilité, de bonnes pratiques et de SEO d'une page du site (accueil par défaut), sur mobile ou sur ordinateur, mesurés par Google avec Lighthouse ([API PageSpeed Insights](https://developers.google.com/speed/docs/insights/v5/get-started)).
 - Mesures de laboratoire (FCP, LCP, TBT, CLS, Speed Index), données réelles des visiteurs de Chrome (Chrome UX Report) quand le site a assez de trafic, et les principaux points à améliorer de chaque catégorie, avec leur explication. Historique des 30 derniers audits et lien vers le rapport complet.
-- Demande une **clé API Google**, gratuite (jusqu'à 25 000 audits par jour) : console Google Cloud › activer « PageSpeed Insights API » › Identifiants › créer une clé API, puis la coller dans l'onglet. Google ne répond plus aux requêtes sans clé.
+- Demande une **clé API Google**, gratuite (jusqu'à 25 000 audits par jour) : console Google Cloud › activer « PageSpeed Insights API » › Identifiants › créer une clé API, puis la coller dans l'onglet. Google ne répond plus aux requêtes sans clé. La clé est chiffrée dans la base de données (AES-256-GCM, avec une clé tirée des clés de sécurité de `wp-config.php`) : si ces clés de sécurité changent, il faut la ressaisir.
 - L'audit est lancé par Google depuis ses serveurs : un site local (MAMP, `.local`, `.test`, adresse privée) ne peut pas être audité. Rien n'est envoyé à Google sans clic sur « Lancer l'audit ».
 
 ### Outils
@@ -208,6 +208,7 @@ Ouvrez le menu **Optimizr** dans la barre latérale de l'administration.
 | `haptic_toolbar_context` | filtre | Contenu de la barre flottante pour la page affichée (titre, liens, SEO, cache, éléments à traiter…). |
 | `haptic_toolbar_collect_nodes`, `haptic_toolbar_other_nodes` | filtre | Raccourcis des autres extensions repris dans la barre flottante : `false` pour ne pas les recueillir, liste des liens. |
 | `haptic_settings_internal_options` | filtre | Options propres au site, exclues de l'export et de l'import. |
+| `haptic_secret_options` | filtre | Réglages chiffrés en base (clés d'API, jetons : des textes d'une ligne). À poser avant l'action `plugins_loaded`. `get_option()` rend la valeur en clair, `update_option()` la chiffre (`functions/secrets.php`). |
 | `haptic_seo_disable_theme_tags` | filtre | Renvoyer `false` pour conserver les balises SEO du thème Haptic. |
 | `haptic_before_enqueue_scripts` / `haptic_after_…` | action | Charger des scripts côté site. |
 | `haptic_before_enqueue_admin_scripts` / `haptic_after_…` | action | Charger des scripts côté administration. |
@@ -234,6 +235,7 @@ functions/tabs.php       Affichage des sections en cartes
 functions/cookies.php    Module Cookies & RGPD (+ css/optimizr-cookies.css, thème du bandeau)
 functions/seo/           Module SEO (réglages, metabox, balises)
 functions/tools.php      Onglet Outils : export et import des réglages
+functions/secrets.php    Clés d'API et jetons chiffrés en base (filtre haptic_secret_options)
 functions/migration.php  Import depuis les extensions SEO et Solid Security
 functions/admin-bar.php  Menu Optimizr de la barre d'administration
 functions/toolbar.php    Barre flottante qui remplace la barre d'administration sur le site (+ css/optimizr-toolbar.css, js/optimizr-toolbar.js)

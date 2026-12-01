@@ -5,7 +5,7 @@
  * Plugin URI: https://optimizr.fr/
  * Update URI: https://github.com/Corteo/Optimizr
  * Description: Cookie consent (Tarteaucitron), SEO meta tags, login protection, page cache and maintenance tools in a single settings page, enabled module by module.
- * Version: 7.32.4
+ * Version: 7.33.0
  * Requires at least: 6.2
  * Requires PHP: 7.4
  * Author: Haptic
@@ -21,7 +21,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Doit rester synchronisé avec l'en-tête "Version" ci-dessus (SemVer, cf. README.md)
-define('HAPTIC_OPTIMIZR_VERSION', '7.32.4');
+define('HAPTIC_OPTIMIZR_VERSION', '7.33.0');
 define('HAPTIC_OPTIMIZR_FILE', __FILE__);
 define('HAPTIC_OPTIMIZR_PATH', plugin_dir_path(__FILE__));
 define('HAPTIC_OPTIMIZR_URL', plugin_dir_url(__FILE__));
@@ -53,6 +53,7 @@ require_once(__DIR__ . '/functions/cache-files.php');
 
 require_once(__DIR__ . '/functions/tabs.php');
 require_once(__DIR__ . '/functions/tools.php');
+require_once(__DIR__ . '/functions/secrets.php');
 require_once(__DIR__ . '/functions/migration.php');
 // Multisite : écran Optimizr de l'administration du réseau (vue des sites, copie des réglages)
 if (is_multisite()) {
