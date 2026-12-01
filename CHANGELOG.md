@@ -4,6 +4,19 @@ Toutes les évolutions notables d'Optimizr sont consignées ici.
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et la numérotation suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
+## [7.32.1] - 2026-12-01
+
+Point M7 de l'audit du 1er décembre, côté gratuit : deux parties sensibles du code n'avaient aucun test automatique. Rien ne change sur les sites, le code du plugin est identique à celui de la 7.32.0. Ce qui change : ces deux parties sont maintenant vérifiées à chaque modification, de PHP 7.4 à PHP 8.4.
+
+### Ajouté
+- **Test de la double authentification** (`tests/security-2fa.php`, 68 vérifications). Les codes de l'application sont comparés aux valeurs de référence de la norme (RFC 6238). Un code n'est accepté que pendant son intervalle de 30 secondes, le précédent et le suivant, et jamais deux fois. Un code de secours ne sert qu'une fois, et seule son empreinte est enregistrée. Un code reçu par email est lié au compte. Les limites sont vérifiées : 5 codes faux en 15 minutes, 10 emails par heure.
+- **Test des fichiers du cache de pages** (`tests/cache-paths.php`, 86 vérifications). Avant le chargement de WordPress, le cache choisit un fichier d'après ce que le visiteur envoie : adresse, nom de domaine, cookies. Le test vérifie qu'aucune adresse ne fait sortir ce fichier du dossier du cache (`..`, `//`, caractères inattendus), qu'un nom de domaine qui n'est pas celui du site ne lit ni n'écrit rien, qu'un visiteur connecté ou une adresse avec des paramètres ne reçoit jamais une page du cache, que http et https, ordinateur et mobile, `/page` et `/page/` ont chacun leur fichier, et que les adresses exclues dans les réglages le sont bien.
+- Ce code refuse de répondre en ligne de commande, où une commande n'est pas une visite. Le test démarre donc le petit serveur web fourni avec PHP et lui envoie chaque cas : c'est la vraie fonction qui répond, sans modification.
+
+### À savoir
+- Le plugin compte maintenant cinq tests automatiques, 258 vérifications (`bin/run-tests.sh`). Le dossier `tests/` n'est ni dans l'archive des releases ni dans la version WordPress.org.
+- Ces tests n'ont révélé aucun défaut dans le code vérifié. Pour s'assurer qu'ils servent, une protection a été retirée à la main trois fois (remontée de dossiers, nom de domaine, code déjà utilisé) : le test concerné a échoué à chaque fois.
+
 ## [7.32.0] - 2026-12-01
 
 Point M2 de l'audit du 1er décembre : la mise à jour de la version GitHub pouvait, en théorie, être détournée. Cette version reprend aussi les améliorations de la pull request 64, restée en attente. Rien ne change pour la version WordPress.org.
