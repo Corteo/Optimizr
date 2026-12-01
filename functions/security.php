@@ -220,6 +220,23 @@ function haptic_sec_is_wp_login_request()
 }
 
 /**
+ * Envoi du mot de passe d'un contenu protégé (POST vers wp-login.php?action=postpass). WordPress y note le mot de
+ * passe dans un cookie et renvoie à la page d'origine, sans jamais afficher le formulaire de connexion.
+ * Les paramètres « key » et « checkemail » font changer d'action à wp-login.php (réinitialisation du mot de passe,
+ * message « vérifiez vos emails ») quelle que soit l'action demandée : avec eux, la requête n'est pas reconnue.
+ */
+function haptic_sec_is_postpass_request()
+{
+    // phpcs:disable WordPress.Security.NonceVerification -- paramètres de wp-login.php, seulement comparés
+    $is_postpass = haptic_sec_is_wp_login_request()
+        && isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST'
+        && isset($_REQUEST['action']) && $_REQUEST['action'] === 'postpass'
+        && !isset($_GET['key']) && !isset($_GET['checkemail']);
+    // phpcs:enable
+    return $is_postpass;
+}
+
+/**
  * Page introuvable : modèle 404 du thème, y compris pour l'administration masquée, pour qu'elle ne se distingue pas
  * d'une adresse qui n'existe pas. Page minimale seulement si aucun modèle n'est trouvé.
  */
@@ -266,6 +283,11 @@ function haptic_sec_replace_login_url($url, $scheme = null)
     if (strpos($url, 'wp-login.php') === false || !haptic_sec_login_slug()) {
         return $url;
     }
+    // Formulaire des contenus protégés par mot de passe : il est affiché sur une page publique, la nouvelle adresse
+    // de connexion y serait lisible par tous. Il garde wp-login.php, qui reste servi pour cette seule action.
+    if (strpos($url, 'action=postpass') !== false) {
+        return $url;
+    }
     $parts = explode('?', $url, 2);
     $new = haptic_sec_login_url($scheme);
     if (!empty($parts[1])) {
@@ -298,8 +320,9 @@ if (haptic_sec_login_slug()) {
             return;
         }
 
-        // wp-login.php et l'administration n'existent plus pour les visiteurs non connectés
-        if (haptic_sec_is_wp_login_request()) {
+        // wp-login.php et l'administration n'existent plus pour les visiteurs non connectés, sauf pour envoyer le
+        // mot de passe d'un contenu protégé
+        if (haptic_sec_is_wp_login_request() && !haptic_sec_is_postpass_request()) {
             haptic_sec_not_found();
         }
         if (is_admin() && !wp_doing_ajax() && !wp_doing_cron() && $pagenow !== 'admin-post.php') {

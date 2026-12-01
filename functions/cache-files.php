@@ -419,6 +419,8 @@ function haptic_cache_write_config()
     $config = [
         'enabled'      => true,
         'host'         => haptic_cache_site_host(),
+        // Adresse du site en https : condition pour croire l'en-tête X-Forwarded-Proto (haptic_cache_is_https())
+        'https'        => wp_parse_url(home_url(), PHP_URL_SCHEME) === 'https',
         // Multisite : chemin du site (« / », « /site2/ ») et dossier de ses pages
         'path'         => is_multisite() ? haptic_cache_site_path() : '',
         'dir'          => haptic_cache_pages_dir_name(),
