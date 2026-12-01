@@ -6,7 +6,7 @@ Chaque fonctionnalité est un **module** que l'on active ou désactive depuis le
 
 Optimizr est la version gratuite, publiable sur WordPress.org. Les fonctionnalités avancées (redirections et journal des 404, types de contenu, SEO local, pages spéciales, assistant IA, sitemap, sécurité complète…) sont dans l'extension séparée **[Optimizr Pro](https://github.com/Corteo/Optimizr-pro)**, qui se branche sur Optimizr par ses points d'extension et reprend les réglages existants.
 
-**Version actuelle :** 7.30.1 · [Historique des versions](CHANGELOG.md)
+**Version actuelle :** 7.31.0 · [Historique des versions](CHANGELOG.md)
 
 Pour les administrateurs, un menu **Optimizr** dans la barre d'administration (sur le site comme dans l'administration) ouvre le tableau de bord du plugin et chacun de ses onglets, l'assistant de configuration et le suivi des campagnes.
 
@@ -200,6 +200,7 @@ Ouvrez le menu **Optimizr** dans la barre latérale de l'administration.
 | `haptic_cache_bypass_cookies`, `haptic_cache_ignored_query_args` | filtre | Cookies qui excluent du cache, paramètres d'adresse ignorés. |
 | `haptic_cache_conflicting_plugins`, `haptic_cache_host_caches` | filtre | Extensions de cache et caches d'hébergeur détectés. |
 | `haptic_cache_purge_capability` | filtre | Droit nécessaire pour vider le cache (`manage_options` par défaut). |
+| `haptic_cache_headers`, `haptic_cache_https_headers` | filtre | En-têtes HTTP (`nom => valeur`) renvoyés avec chaque page servie depuis le cache, toujours ou seulement en HTTPS. Une page en cache part avant WordPress : les en-têtes envoyés en PHP n'y sont plus. Écrits dans les réglages du cache, réécrits quand ils changent. Optimizr Pro y déclare ses en-têtes de sécurité. |
 | `haptic_cache_aside` | action | Carte ajoutée au panneau latéral de l'onglet Cache. |
 | `haptic_toolbar_show` | filtre | Renvoyer `false` pour garder la barre de WordPress sur la page affichée (barre flottante activée). |
 | `haptic_toolbar_context` | filtre | Contenu de la barre flottante pour la page affichée (titre, liens, SEO, cache, éléments à traiter…). |

@@ -25,14 +25,16 @@ function haptic_cache_page_active()
 }
 
 /*
- * Plugin mis à jour ou déplacé (advanced-cache.php pointe vers l'ancien dossier), ou fichiers écrits depuis WP-CLI,
- * qui ne sait pas que le serveur lit le .htaccess : on les réécrit.
+ * Plugin mis à jour ou déplacé (advanced-cache.php pointe vers l'ancien dossier), fichiers écrits depuis WP-CLI,
+ * qui ne sait pas que le serveur lit le .htaccess, ou en-têtes déclarés par une extension qui ont changé
+ * (haptic_cache_response_headers(), par exemple un réglage de l'onglet Sécurité d'Optimizr Pro) : on les réécrit.
  */
 add_action('admin_init', function () {
     $state = get_option('haptic_cache_state');
     if ((get_option('haptic_cache_page') || get_option('haptic_cache_browser'))
         && (!is_array($state) || ($state['version'] ?? '') !== HAPTIC_OPTIMIZR_VERSION || ($state['path'] ?? '') !== HAPTIC_OPTIMIZR_PATH
-            || ($state['apache'] ?? null) !== haptic_cache_server_reads_htaccess())) {
+            || ($state['apache'] ?? null) !== haptic_cache_server_reads_htaccess()
+            || ($state['headers'] ?? '') !== haptic_cache_headers_hash())) {
         haptic_cache_sync();
     }
 });

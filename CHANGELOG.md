@@ -4,6 +4,22 @@ Toutes les évolutions notables d'Optimizr sont consignées ici.
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et la numérotation suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
+## [7.31.0] - 2026-12-01
+
+Moitié « gratuit » du point M3 de l'audit du 1er décembre : les en-têtes de sécurité manquaient sur les pages servies par le cache. Optimizr Pro 1.32.0 apporte l'autre moitié.
+
+### Ajouté
+- **Une extension peut faire renvoyer des en-têtes HTTP avec les pages en cache** (`functions/cache-files.php`, `functions/cache-serve.php`). Une page en cache est renvoyée avant le chargement de WordPress : c'est ce qui la rend rapide, mais le code PHP des extensions ne s'exécute plus, et les en-têtes qu'il ajoutait disparaissent. Les en-têtes de sécurité d'Optimizr Pro (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS) étaient ainsi absents de la plupart des visites dès que le cache était actif, alors que l'onglet Sécurité les affichait actifs. Deux nouveaux filtres :
+  - `haptic_cache_headers` : en-têtes (`nom => valeur`) renvoyés avec toute page en cache ;
+  - `haptic_cache_https_headers` : en-têtes renvoyés seulement en HTTPS.
+- Ces en-têtes sont écrits dans les réglages du cache (`wp-content/cache/optimizr/config.php`) et renvoyés tels quels, y compris avec une réponse « 304, page inchangée ». Les réglages sont réécrits tout seuls quand la liste change : option cochée ou décochée, extension désactivée (`haptic_cache_headers_hash()`, gardée dans `haptic_cache_state`).
+- Seuls des en-têtes bien formés sont gardés (`haptic_cache_clean_headers()`) : nom fait de lettres, chiffres et tirets, valeur d'une seule ligne. Les en-têtes que le cache règle lui-même (`Content-Type`, `Vary`, `Last-Modified`…) et ceux qui n'ont pas leur place dans une page en cache (`Set-Cookie`, `Location`) sont écartés.
+- **Deuxième test automatique** (`tests/cache-headers.php`, 19 vérifications) : valeur avec retour à la ligne, nom mal formé ou en-tête réservé ne passent pas.
+
+### À savoir
+- Sans extension qui déclare des en-têtes, rien ne change : les pages en cache sont servies comme avant.
+- Vérifié sur un site de test avec Optimizr Pro : une page servie par le cache porte les quatre en-têtes, HSTS seulement en HTTPS, et plus aucun une fois l'option décochée.
+
 ## [7.30.1] - 2026-12-01
 
 Durcissement du compteur de conversions de l'onglet Suivi (point M1 de l'audit du 1er décembre).
