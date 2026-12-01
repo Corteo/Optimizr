@@ -4,6 +4,26 @@ Toutes les évolutions notables d'Optimizr sont consignées ici.
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et la numérotation suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
+## [7.32.3] - 2026-12-01
+
+Quatre points « faibles » de l'audit du 1er décembre (F1 à F4) : des détails de vie privée et de cache, sans gravité, mais simples à corriger.
+
+### Corrigé
+- **F1, boutiques WooCommerce : l'adresse e-mail de l'acheteur n'est plus écrite dans la page de confirmation de commande sans raison** (`functions/conversions.php`, `haptic_conversions_email_wanted()`). Cette adresse sert aux « conversions améliorées » d'Optimizr Pro (Google Ads). Jusqu'ici elle était écrite dans le code de la page pour toutes les commandes, même sans Optimizr Pro, même si le visiteur avait refusé les cookies : tous les scripts présents sur la page pouvaient la lire. Elle n'y figure plus que si les conversions améliorées sont activées dans Optimizr Pro et que le visiteur a accepté les données publicitaires dans le bandeau. Une extension peut la demander par le nouveau filtre `haptic_conversions_purchase_email` ; l'accord du visiteur reste exigé.
+- **F4, adresse de connexion personnalisée : elle n'apparaît plus dans le formulaire des contenus protégés par mot de passe** (`functions/security.php`). Ce formulaire, affiché sur une page publique, envoyait le mot de passe à la nouvelle adresse de connexion : elle était donc lisible dans le code de la page par n'importe quel visiteur, alors que son intérêt est de rester discrète. Le formulaire envoie de nouveau vers `wp-login.php?action=postpass`, et `wp-login.php` répond à cette seule action (elle note le mot de passe dans un cookie et renvoie au contenu, sans jamais afficher le formulaire de connexion). Pour tout le reste, `wp-login.php` affiche toujours la page 404.
+- **F2, cache des pages : l'en-tête `X-Forwarded-Proto` n'est plus cru sur un site en http** (`functions/cache-serve.php`, `functions/cache-files.php`). Cet en-tête est ajouté par un proxy qui gère le HTTPS à la place du serveur ; sans proxy, c'est le visiteur qui l'envoie, et il peut y mettre ce qu'il veut. Un visiteur pouvait ainsi faire enregistrer une variante « https » des pages d'un site en http. L'en-tête n'est maintenant pris en compte que si l'adresse du site est en https.
+
+### Modifié
+- **F3, cache des pages : avertissement au-delà de 12 heures de durée de vie** (`functions/cache.php`). WordPress place dans les formulaires un jeton de sécurité valable 12 à 24 heures : sur une page gardée en cache plus longtemps, le formulaire (contact, commentaire) peut être refusé. La description du réglage le dit, et un avertissement s'affiche sous le champ quand la durée dépasse 12 heures. Le réglage lui-même ne change pas : la valeur par défaut reste 10 heures et le maximum 720 heures, pour ne pas modifier un site qui a choisi une durée longue en connaissance de cause.
+
+### Ajouté
+- Test automatique `tests/conversions-email.php` (15 vérifications) : l'adresse de l'acheteur n'est écrite qu'avec les conversions améliorées et l'accord du visiteur. `tests/cache-paths.php` passe à 91 vérifications avec les cas de l'en-tête `X-Forwarded-Proto`.
+
+### À savoir
+- F1 : si le visiteur n'accepte le bandeau qu'une fois arrivé sur la page de confirmation, la conversion est envoyée sans adresse (elle est comptée normalement, seule l'amélioration manque pour cette commande).
+- F2 : les réglages du cache sont réécrits à la première visite de l'administration après la mise à jour. D'ici là, l'ancien comportement est gardé, pour ne rien casser sur un site derrière un proxy.
+- F4 vérifié sur un site de test : le contenu protégé s'ouvre avec son mot de passe, la nouvelle adresse n'est plus dans la page, et `wp-login.php` répond 404 pour toute autre demande (affichage, mot de passe perdu, lien de réinitialisation).
+
 ## [7.32.2] - 2026-12-01
 
 Défaut trouvé pendant les corrections de l'audit, hors de sa liste. Il ne concerne que les sites qui ont Optimizr Pro et un identifiant Microsoft Clarity saisi dans l'onglet Cookies.

@@ -138,7 +138,16 @@ if (!function_exists('haptic_cache_config')) {
         return '';
     }
 
-    function haptic_cache_is_https()
+    /**
+     * La requête est-elle en HTTPS ? L'en-tête X-Forwarded-Proto (proxy ou répartiteur de charge qui termine le HTTPS)
+     * est envoyé par le visiteur quand le site n'est derrière aucun proxy : il n'est cru que si l'adresse du site est
+     * en https (réglage « https »). Sur un site en http, un en-tête forgé ne crée donc plus de variante « https ».
+     * Réglages écrits par une version d'avant la 7.32.3 (pas de réglage « https ») : l'en-tête est cru comme avant,
+     * le temps qu'ils soient réécrits à la première visite de l'administration.
+     *
+     * @param array|null $config Réglages du cache ; ceux du site si absents.
+     */
+    function haptic_cache_is_https($config = null)
     {
         $https = strtolower(haptic_cache_server_var('HTTPS', 'token'));
         if ($https !== '' && $https !== 'off') {
@@ -147,8 +156,11 @@ if (!function_exists('haptic_cache_config')) {
         if (haptic_cache_server_var('SERVER_PORT', 'int') === '443') {
             return true;
         }
-        // Proxy ou répartiteur de charge qui termine le HTTPS
-        return strtolower(haptic_cache_server_var('HTTP_X_FORWARDED_PROTO', 'token')) === 'https';
+        if (!is_array($config)) {
+            $config = haptic_cache_config();
+        }
+        $trusted = !is_array($config) || !array_key_exists('https', $config) || !empty($config['https']);
+        return $trusted && strtolower(haptic_cache_server_var('HTTP_X_FORWARDED_PROTO', 'token')) === 'https';
     }
 
     /** Téléphone ou tablette, même détection que wp_is_mobile(). */
@@ -225,7 +237,7 @@ if (!function_exists('haptic_cache_config')) {
         }
 
         $name = 'index';
-        if (haptic_cache_is_https()) {
+        if (haptic_cache_is_https($config)) {
             $name .= '-https';
         }
         if (!empty($config['mobile']) && haptic_cache_is_mobile()) {
@@ -265,7 +277,7 @@ if (!function_exists('haptic_cache_config')) {
         // En-têtes déclarés par les extensions quand les réglages ont été écrits (functions/cache-files.php,
         // haptic_cache_response_headers()) : sans cela, les en-têtes de sécurité envoyés en PHP manqueraient ici
         $extra = isset($config['headers']) && is_array($config['headers']) ? $config['headers'] : [];
-        if (!empty($config['headers_https']) && is_array($config['headers_https']) && haptic_cache_is_https()) {
+        if (!empty($config['headers_https']) && is_array($config['headers_https']) && haptic_cache_is_https($config)) {
             $extra += $config['headers_https'];
         }
         foreach ($extra as $name => $value) {

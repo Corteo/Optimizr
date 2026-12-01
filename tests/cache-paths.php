@@ -81,18 +81,24 @@ function test_start_server()
     exit(1);
 }
 
-/** Réglages du cache d'un site (ceux qu'écrit functions/cache-files.php), avec les changements donnés. */
+/**
+ * Réglages du cache d'un site (ceux qu'écrit functions/cache-files.php), avec les changements donnés.
+ * Un réglage donné à null est retiré : c'est le cas des réglages écrits par une version plus ancienne.
+ */
 function test_config(array $changes = [])
 {
-    return $changes + [
+    return array_filter($changes + [
         'enabled'      => true,
         'host'         => 'exemple.test',
+        'https'        => false,
         'ttl'          => 3600,
         'cookies'      => ['wordpress_logged_in_', 'wp-postpass_', 'comment_author_', 'woocommerce_items_in_cart'],
         'ignore_query' => ['gclid', 'fbclid'],
         'exclude'      => ['/panier/*', '/mon-compte*'],
         'mobile'       => false,
-    ];
+    ], static function ($value) {
+        return $value !== null;
+    });
 }
 
 /**
@@ -143,7 +149,15 @@ test_same('exemple.test/Page/index.html', test_file('/Page/'), 'majuscules gard�
 // http et https, ordinateur et mobile
 test_same('exemple.test/page/index-https.html', test_file('/page/', ['HTTPS' => 'on']), 'https');
 test_same('exemple.test/page/index-https.html', test_file('/page/', ['SERVER_PORT' => '443']), 'https reconnu par le port 443');
-test_same('exemple.test/page/index-https.html', test_file('/page/', ['HTTP_X_FORWARDED_PROTO' => 'https']), 'https derrière un proxy');
+// En-tête X-Forwarded-Proto (proxy qui termine le HTTPS) : cru seulement si l'adresse du site est en https,
+// car sans proxy c'est le visiteur qui l'envoie
+$proxy = ['HTTP_X_FORWARDED_PROTO' => 'https'];
+test_same('exemple.test/page/index-https.html', test_file('/page/', $proxy, [], ['https' => true]), 'https derrière un proxy, site en https');
+test_same('exemple.test/page/index-https.html', test_file('/page/', ['HTTP_X_FORWARDED_PROTO' => 'HTTPS'], [], ['https' => true]), 'en-tête du proxy en majuscules');
+test_same('exemple.test/page/index.html', test_file('/page/', $proxy), 'site en http : l\'en-tête X-Forwarded-Proto du visiteur est ignoré');
+test_same('exemple.test/page/index.html', test_file('/page/', ['HTTP_X_FORWARDED_PROTO' => 'http'], [], ['https' => true]), 'proxy qui annonce http : http');
+test_same('exemple.test/page/index-https.html', test_file('/page/', ['HTTPS' => 'on'], [], ['https' => false]), 'HTTPS=on reste reconnu sur un site déclaré en http');
+test_same('exemple.test/page/index-https.html', test_file('/page/', $proxy, [], ['https' => null]), 'réglages d\'une version plus ancienne (sans « https ») : en-tête cru comme avant');
 test_same('exemple.test/page/index.html', test_file('/page/', ['HTTPS' => 'off']), 'HTTPS=off : http');
 $iphone = ['HTTP_USER_AGENT' => 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1'];
 test_same('exemple.test/page/index.html', test_file('/page/', $iphone), 'mobile : même fichier si le réglage « mobile » est coupé');

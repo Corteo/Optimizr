@@ -2231,8 +2231,12 @@ msgid "Lifespan"
 msgstr "Durée de vie"
 
 #: functions/cache.php
-msgid "A page is rebuilt after this delay, even if nothing changed. 10 hours keeps forms working."
-msgstr "Une page est régénérée après ce délai, même si rien n'a changé. 10 heures laissent les formulaires fonctionner."
+msgid "A page is rebuilt after this delay, even if nothing changed. Keep it at 12 hours or less: beyond that, the security token that WordPress puts in forms expires, and a form on a cached page may be refused."
+msgstr "Une page est régénérée après ce délai, même si rien n'a changé. Restez à 12 heures ou moins : au-delà, le jeton de sécurité que WordPress place dans les formulaires expire, et un formulaire d'une page en cache peut être refusé."
+
+#: functions/cache.php
+msgid "Above 12 hours, forms on cached pages may stop working (contact forms, comments). Lower the lifespan, or exclude the pages that contain a form."
+msgstr "Au-delà de 12 heures, les formulaires des pages en cache peuvent cesser de fonctionner (formulaires de contact, commentaires). Réduisez la durée de vie, ou excluez les pages qui contiennent un formulaire."
 
 #: functions/cache.php
 msgid "Only if your theme shows different HTML on phones (not just a responsive layout)."

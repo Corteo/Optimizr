@@ -434,7 +434,7 @@ function haptic_cache_register_settings()
         ['toggle' => 'haptic_cache_page', 'toggle_label' => __('Enable the page cache', 'optimizr')]);
     add_settings_field('haptic-cache-ttl', __('Lifespan', 'optimizr'), 'haptic_cache_ttl_callback', $page, 'haptic-cache-page', [
         'label_for'   => 'haptic_cache_ttl',
-        'description' => __('A page is rebuilt after this delay, even if nothing changed. 10 hours keeps forms working.', 'optimizr'),
+        'description' => __('A page is rebuilt after this delay, even if nothing changed. Keep it at 12 hours or less: beyond that, the security token that WordPress puts in forms expires, and a form on a cached page may be refused.', 'optimizr'),
     ]);
     add_settings_field('haptic-cache-mobile', __('Mobile', 'optimizr'), 'haptic_cache_mobile_callback', $page, 'haptic-cache-page', [
         'description' => __('Only if your theme shows different HTML on phones (not just a responsive layout).', 'optimizr'),
@@ -498,6 +498,9 @@ function haptic_cache_ttl_callback()
         esc_attr(haptic_cache_ttl_hours()),
         esc_html__('hours', 'optimizr')
     );
+    if (haptic_cache_ttl_hours() > 12) {
+        echo '<div class="optimizr-notice optimizr-notice--bad">' . wp_kses(haptic_icon('alert', 18), haptic_kses_ui()) . '<span>' . esc_html__('Above 12 hours, forms on cached pages may stop working (contact forms, comments). Lower the lifespan, or exclude the pages that contain a form.', 'optimizr') . '</span></div>';
+    }
 }
 
 function haptic_cache_mobile_callback()

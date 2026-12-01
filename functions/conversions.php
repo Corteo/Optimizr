@@ -117,6 +117,26 @@ add_action('haptic_before_enqueue_scripts', function () {
 
 /* ---------- WooCommerce ---------- */
 
+/**
+ * L'adresse e-mail de l'acheteur doit-elle être écrite dans la page de confirmation de commande ? C'est une donnée
+ * personnelle, lisible par tous les scripts de la page : elle n'y figure que si quelqu'un s'en sert et que le
+ * visiteur est d'accord.
+ * - Quelqu'un s'en sert : les conversions améliorées d'Optimizr Pro sont activées (Suivi des campagnes), ou une
+ *   extension le demande par le filtre haptic_conversions_purchase_email.
+ * - Le visiteur est d'accord : il a accepté les données publicitaires dans le bandeau (service « gcmadsuserdata » du
+ *   Consent Mode, noté dans le cookie de Tarteaucitron). C'est la condition que vérifie aussi le script d'Optimizr Pro.
+ */
+function haptic_conversions_email_wanted()
+{
+    $wanted = function_exists('haptic_pro_campaigns_settings') && !empty(haptic_pro_campaigns_settings()['enhanced']);
+    if (!apply_filters('haptic_conversions_purchase_email', $wanted)) {
+        return false;
+    }
+    // Cookie du bandeau : « !service=true!autre=false… »
+    $cookie = isset($_COOKIE['tarteaucitron']) ? sanitize_text_field(wp_unslash($_COOKIE['tarteaucitron'])) : '';
+    return (bool) preg_match('/!gcmadsuserdata=true(!|$)/', $cookie);
+}
+
 /** Montant et articles d'un panier ou d'une commande, au format GA4 (items). */
 function haptic_conversions_woo_items($lines)
 {
@@ -187,8 +207,9 @@ function haptic_conversions_woo_config($actions)
                 'value'          => round((float) $order->get_subtotal() - (float) $order->get_discount_total(), 2),
                 'currency'       => $order->get_currency(),
                 'items'          => haptic_conversions_woo_items($lines),
-                // Pour les conversions améliorées d'Optimizr Pro (haché dans le navigateur, avec l'accord du visiteur)
-                'email'          => $order->get_billing_email(),
+                // Pour les conversions améliorées d'Optimizr Pro (haché dans le navigateur) : seulement si elles sont
+                // activées et que le visiteur a donné son accord, sinon l'adresse n'est pas écrite dans la page
+                'email'          => haptic_conversions_email_wanted() ? $order->get_billing_email() : '',
                 // Pour le compte de l'onglet Suivi : le serveur relit le montant sur la commande
                 'order'          => $order->get_id() . ':' . $order->get_order_key(),
             ];
