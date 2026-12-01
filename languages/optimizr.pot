@@ -2,7 +2,7 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Optimizr 7.32.2\n"
+"Project-Id-Version: Optimizr 7.32.3\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -1147,6 +1147,10 @@ msgstr ""
 #. %s: IP address seen by the server
 #: functions/security-admin.php
 msgid "Your request seems to go through a proxy (address seen by the server: %s). If it is yours, declare it here."
+msgstr ""
+
+#: functions/security-admin.php
+msgid "Proxy detected but not declared: a lockout would block every visitor (Trusted proxies setting)"
 msgstr ""
 
 #: functions/security-admin.php

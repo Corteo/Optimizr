@@ -255,6 +255,21 @@ test_reset();
 test_same(null, haptic_github_latest_release(), 'GitHub injoignable : rien, sans erreur');
 test_same(HOUR_IN_SECONDS, $GLOBALS['test_ttl'][HAPTIC_OPTIMIZR_GITHUB_CACHE], 'GitHub injoignable : nouvel essai dans une heure');
 
+// API injoignable (délai dépassé, pas de réseau) : sur un écran, on n'attend pas en plus les deux requêtes du secours
+test_reset();
+$GLOBALS['test_http'][TEST_PAGE] = [302, '', ['location' => 'https://github.com/Corteo/Optimizr/releases/tag/v7.41.0']];
+$GLOBALS['test_http']['https://github.com/Corteo/Optimizr/releases/download/v7.41.0/optimizr-7.41.0.zip'] = [302, '', []];
+test_same(null, haptic_github_latest_release(), 'API injoignable sur un écran : pas de secours');
+test_same(1, count($GLOBALS['test_requests']), 'API injoignable sur un écran : une seule requête, 5 secondes au pire');
+// La tâche planifiée, que personne n'attend, essaie le secours
+test_reset();
+$GLOBALS['test_http'][TEST_PAGE] = [302, '', ['location' => 'https://github.com/Corteo/Optimizr/releases/tag/v7.41.0']];
+$GLOBALS['test_http']['https://github.com/Corteo/Optimizr/releases/download/v7.41.0/optimizr-7.41.0.zip'] = [302, '', []];
+$GLOBALS['test_cron'] = true;
+$release = haptic_github_latest_release();
+$GLOBALS['test_cron'] = false;
+test_same(['7.41.0', 3], [$release['version'] ?? null, count($GLOBALS['test_requests'])], 'API injoignable dans la tâche planifiée : secours essayé');
+
 /* ---------- Données de mise à jour de WordPress ---------- */
 
 $release = haptic_github_parse_release(test_release('7.40.0'));

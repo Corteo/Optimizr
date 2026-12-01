@@ -1152,6 +1152,10 @@ msgid "Your request seems to go through a proxy (address seen by the server: %s)
 msgstr "Votre requête semble passer par un proxy (adresse vue par le serveur : %s). S'il est le vôtre, déclarez-le ici."
 
 #: functions/security-admin.php
+msgid "Proxy detected but not declared: a lockout would block every visitor (Trusted proxies setting)"
+msgstr "Proxy détecté mais non déclaré : un verrouillage bloquerait tous les visiteurs (réglage « Proxys de confiance »)"
+
+#: functions/security-admin.php
 msgid "Custom login address"
 msgstr "Adresse de connexion personnalisée"
 
