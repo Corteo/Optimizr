@@ -2,7 +2,7 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Optimizr 7.29.0\n"
+"Project-Id-Version: Optimizr 7.30.0\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -2541,7 +2541,7 @@ msgid "Clear"
 msgstr ""
 
 #: functions/dashboard.php
-msgid "Versions and licence"
+msgid "Versions"
 msgstr ""
 
 #: functions/dashboard.php
@@ -4596,4 +4596,17 @@ msgstr ""
 #. %s: tracking figure (Conversions, Contacts…)
 #: functions/dashboard-widget.php
 msgid "Tracking: %s"
+msgstr ""
+
+#. translators: %s: installed Optimizr Pro version
+#: functions/admin-ui.php
+msgid "Update Optimizr Pro (version %s installed): until then, its cookie banner services (Microsoft Clarity, Matomo, Hotjar, Google Ads, Meta Pixel, Google Fonts, Google Maps with a key, reCAPTCHA, hCaptcha) are not loaded."
+msgstr ""
+
+#: functions/cookies.php
+msgid "Colors"
+msgstr ""
+
+#: functions/cookies.php
+msgid "Used with the \"Banner colors\" appearance. The ratio shown measures how readable the text is on each button (4.5:1 minimum)."
 msgstr ""

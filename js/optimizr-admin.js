@@ -272,24 +272,25 @@
         document.querySelectorAll('[data-tac-color]').forEach(function (input) {
             var row = input.closest('.optimizr-color');
             var hex = row.querySelector('[data-tac-hex]');
-            var contrast = row.querySelector('[data-tac-contrast]');
+            // Pastille du rapport de contraste (nom distinct de la fonction contrast() ci-dessus)
+            var badge = row.querySelector('[data-tac-contrast]');
 
             function update() {
                 var value = input.value;
                 hex.textContent = value;
 
-                if (contrast) {
+                if (badge) {
                     // Texte réellement affiché sur le bouton (sombre ou blanc, cf. readableText)
                     var ratio = contrast(value, readableText(value));
                     var ok = ratio >= 4.5;
                     if (ok) {
                         /* translators: %s: contrast ratio, e.g. 4.5 */
-                        contrast.textContent = sprintf(__('AA %s:1', 'optimizr'), formatNumber(ratio, 1));
+                        badge.textContent = sprintf(__('AA %s:1', 'optimizr'), formatNumber(ratio, 1));
                     } else {
                         /* translators: %s: contrast ratio, e.g. 3.2 */
-                        contrast.textContent = sprintf(__('Low %s:1', 'optimizr'), formatNumber(ratio, 1));
+                        badge.textContent = sprintf(__('Low %s:1', 'optimizr'), formatNumber(ratio, 1));
                     }
-                    contrast.className = 'optimizr-contrast ' + (ok ? 'is-ok' : 'is-warn');
+                    badge.className = 'optimizr-contrast ' + (ok ? 'is-ok' : 'is-warn');
                 }
 
                 if (!preview) return;

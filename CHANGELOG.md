@@ -4,6 +4,33 @@ Toutes les évolutions notables d'Optimizr sont consignées ici.
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et la numérotation suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
+## [7.30.0] - 2026-12-01
+
+Corrections demandées par la revue de WordPress.org. Elles avaient été préparées pour la 7.9.0 (PR 37) et n'étaient jamais arrivées dans le code publié : l'audit du 1er décembre l'a relevé. Elles sont reprises ici sur la version actuelle.
+
+**Avec Optimizr Pro : mettez d'abord Optimizr Pro à jour.** Optimizr ne fournit plus que les services du bandeau de son module Cookies. Ceux d'Optimizr Pro (Clarity, Matomo, Hotjar, Google Ads, Pixel Meta, Google Fonts, Google Maps avec clé, reCAPTCHA, hCaptcha) doivent venir d'une version d'Optimizr Pro qui les apporte elle-même. Avec une version antérieure, ils ne se chargent plus et un avertissement le rappelle sur la page d'Optimizr et dans la liste des extensions.
+
+### Ajouté
+- **Couleurs du bandeau de cookies réglables dans Optimizr** (onglet Cookies, champ « Couleurs ») : fond du bandeau, fond du panneau, boutons Accepter, Refuser et Personnaliser, avec le rapport de lisibilité de chaque bouton. L'apparence « Couleurs du bandeau » était déjà proposée, mais ses couleurs ne se changeaient qu'avec Optimizr Pro : WordPress.org interdit de proposer dans une extension gratuite une fonction qui ne marche qu'en payant (règle 5). Les options sont les mêmes qu'avant : les couleurs déjà enregistrées avec Optimizr Pro sont conservées.
+- `bin/tarteaucitron-services.js` : extrait de Tarteaucitron les seuls services utiles, et liste en tête les lignes de la librairie modifiées par Optimizr, à reporter à chaque mise à jour.
+- Filtres `haptic_onboarding_textarea_fields` (champs de l'assistant sur plusieurs lignes) et `haptic_dashboard_versions_title` (titre de la carte « Versions »).
+
+### Modifié
+- **Tarteaucitron allégé** : `tarteaucitron.services.js` passe de 238 services à 14, ceux que le module Cookies peut activer (Google Analytics 4, Google Tag Manager, YouTube, Dailymotion, X, Facebook, Google Maps sans clé, Google Consent Mode v2). Le fichier chargé chez le visiteur passe de 191 Ko à 12 Ko. Les 224 autres services, que rien ne pouvait activer, chargeaient chacun le script d'un tiers non documenté.
+- **Plus aucun appel au site de Tarteaucitron** : dans `tarteaucitron.js`, l'envoi de statistiques à `tarteaucitron.io` (`proPing`) et le cas particulier de `cdn.jsdelivr.net` sont retirés. Les deux n'étaient pas utilisés, mais leur code était présent.
+- **readme.txt, section « External services »** : chaque service est décrit (ce qui est chargé, quand, liens vers ses conditions et sa politique de confidentialité). Google Analytics 4 y est décrit tel qu'il fonctionne avec Google Consent Mode v2 : la balise est chargée avant l'accord du visiteur, avec tous les consentements refusés et sans cookie. Le readme disait « chargé uniquement après accord », ce qui était inexact.
+- **Données nettoyées dès leur réception** :
+  - l'assistant de configuration nettoie tous les champs reçus (`sanitize_text_field()`, ou `sanitize_textarea_field()` pour les champs sur plusieurs lignes) avant de les valider et de les passer au filtre `haptic_onboarding_save` ;
+  - le cache de pages nettoie chaque valeur de `$_SERVER` selon son type (`haptic_cache_server_var($key, $type)`), en PHP natif puisqu'il tourne avant WordPress. Une valeur que le nettoyage modifierait est écartée, comme avant : deux adresses différentes ne partagent jamais un fichier de cache ;
+  - `wp_unslash()` ajouté sur deux paramètres de la double authentification.
+- **Traductions** : la version WordPress.org ne contient plus que le modèle `optimizr.pot` et n'appelle plus `load_plugin_textdomain()` (lignes `build:github-only`, retirées par `bin/build-wporg.sh`). WordPress.org fournit les traductions par translate.wordpress.org. La version GitHub garde la traduction française.
+- La carte « Versions et licence » du tableau de bord s'appelle « Versions » : sans Optimizr Pro, il n'y a pas de licence. Optimizr Pro rétablit son titre par le filtre.
+- En-tête `Plugin URI` : `https://optimizr.fr/`, le domaine du plugin (il mène au site actuel).
+
+### Corrigé
+- **Avertissements PHP au premier chargement d'une nouvelle installation** : les migrations des anciennes versions vérifient que `sitemap.log` et le dossier `logs/` existent avant de les supprimer.
+- **Rapport de lisibilité des couleurs du bandeau** : la pastille « AA 4,5:1 » à côté de chaque bouton restait vide et le script de la page s'arrêtait sur une erreur (« contrast is not a function », une variable portait le nom de la fonction de calcul dans `js/optimizr-admin.js`). L'aperçu du bandeau ne suivait donc plus les couleurs choisies. Le défaut existait déjà quand le champ venait d'Optimizr Pro.
+
 ## [7.29.0] - 2026-11-30
 
 Le graphique de l'onglet Suivi devient le point d'entrée du détail, et de nouveaux croisements répondent à « quel jour, à quelle heure, sur quel appareil, avec quoi ? ».
