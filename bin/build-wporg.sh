@@ -4,7 +4,9 @@
 # Différences avec la version GitHub :
 #   - fichiers listés dans .distignore retirés (fichiers de développement) ;
 #   - traductions retirées (languages/ ne garde que le .pot) : translate.wordpress.org les fournit ;
-#   - lignes marquées « build:github-only » retirées des fichiers PHP (chargement des traductions fournies).
+#   - lignes marquées « build:github-only » retirées des fichiers PHP (chargement des traductions fournies) ;
+#   - en-tête « Update URI » retiré d'optimizr.php : il désigne GitHub comme source des mises à jour, ce que
+#     WordPress.org refuse (sur WordPress.org, les mises à jour viennent de WordPress.org).
 #
 # Usage : bin/build-wporg.sh [slug]   (slug par défaut : optimizr)
 set -euo pipefail
@@ -43,6 +45,13 @@ find "$out/languages" -type f ! -name '*.pot' -delete
 { grep -rl 'build:github-only' "$out" --include='*.php' || true; } | while IFS= read -r file; do
     sed -i.bak '/build:github-only/d' "$file" && rm -f "$file.bak"
 done
+
+# Retrait de l'en-tête « Update URI » (version GitHub seulement)
+sed -i.bak '/^ \* Update URI:/d' "$out/optimizr.php" && rm -f "$out/optimizr.php.bak"
+if grep -rqi 'Update URI:' "$out" --include='*.php'; then
+    echo "Erreur : un en-tête « Update URI » subsiste dans $out" >&2
+    exit 1
+fi
 
 # Garde-fous : readme.txt complété, aucun système de mise à jour hors WordPress.org (Plugin Update Checker, retiré en 6.0.0 ; releases GitHub, functions/github-updates.php)
 if grep -rqE 'plugin-update-checker|PucFactory|token\.php|haptic_get_github_token|api\.github\.com|github-updates\.php' "$out"; then

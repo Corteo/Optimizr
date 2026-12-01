@@ -4,6 +4,31 @@ Toutes les évolutions notables d'Optimizr sont consignées ici.
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et la numérotation suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
+## [7.32.0] - 2026-12-01
+
+Point M2 de l'audit du 1er décembre : la mise à jour de la version GitHub pouvait, en théorie, être détournée. Cette version reprend aussi les améliorations de la pull request 64, restée en attente. Rien ne change pour la version WordPress.org.
+
+### Sécurité
+- **Optimizr ne se met plus à jour que depuis GitHub** (`optimizr.php`, `functions/github-updates.php`). À chaque vérification, WordPress demande à WordPress.org s'il existe une mise à jour pour chaque extension installée, en se fiant au nom de son dossier. Optimizr n'y est pas encore publié : si quelqu'un y publiait une autre extension sous le nom `optimizr`, WordPress aurait proposé, puis installé, cette extension à la place d'Optimizr. L'ancien code laissait même la main à WordPress.org dès qu'il répondait.
+- Le fichier principal porte maintenant l'en-tête `Update URI: https://github.com/Corteo/Optimizr`. C'est le mécanisme prévu par WordPress (depuis la 5.8) pour ce cas : WordPress.org ne répond plus pour cette extension, et WordPress demande la mise à jour au filtre `update_plugins_github.com`, que ce fichier déclare et qui ne répond que pour Optimizr.
+- Deuxième protection, dans le code : une réponse de WordPress.org pour le dossier `optimizr` est retirée des mises à jour, que GitHub réponde ou non (`haptic_github_apply_release()`, `haptic_github_is_wporg_item()`).
+- `bin/build-wporg.sh` retire l'en-tête de la version WordPress.org et échoue s'il en reste un : le répertoire interdit les mises à jour venant d'ailleurs.
+
+### Ajouté
+- **Secours quand l'API GitHub refuse de répondre** (`haptic_github_latest_release_fallback()`). L'API limite les requêtes anonymes à 60 par heure et par adresse : sur un hébergement mutualisé, où des centaines de sites sortent par la même adresse, la limite est souvent déjà atteinte et la mise à jour n'apparaissait jamais. Le numéro de la dernière release est alors lu sur la page publique `github.com/Corteo/Optimizr/releases/latest`, puis la présence de l'archive `optimizr-X.Y.Z.zip` est vérifiée. Les notes de version ne sont pas disponibles par ce chemin : « Voir les détails » renvoie vers la page de la release.
+- **Troisième test automatique** (`tests/github-updates.php`, 55 vérifications) : release ignorée si l'archive manque ou n'est pas hébergée sur `github.com`, réponse de WordPress.org retirée, filtre qui ne répond que pour Optimizr, secours, durées de cache, notes de release sans HTML.
+
+### Modifié
+- **Une nouvelle release apparaît sans attendre.** L'écran Mises à jour relit GitHub si la dernière lecture a plus de 5 minutes, et toujours après un clic sur « Vérifier à nouveau » ; l'écran Extensions, si elle a plus d'une heure. Avant, il fallait attendre jusqu'à 12 heures. La release connue est aussi inscrite à chaque lecture des mises à jour, pas seulement quand WordPress refait sa propre vérification.
+- **GitHub a 5 secondes pour répondre** sur un écran de l'administration (10 dans une tâche planifiée, où personne n'attend), au lieu de 10 : un GitHub lent ne bloque plus l'écran Extensions.
+- Après une mise à jour d'Optimizr, la release en cache est oubliée avant la vérification que WordPress relance lui-même : la version installée n'est plus proposée une seconde fois.
+
+### À savoir
+- Les sites déjà installés reçoivent cette version par l'ancien mécanisme, puis sont protégés. Rien à faire.
+- La pull request 64 est remplacée par celle-ci et peut être fermée.
+- Le jour où Optimizr est publié sur WordPress.org, les sites installés depuis GitHub y passeront par une dernière release GitHub faite de la version WordPress.org (sans l'en-tête ni `functions/github-updates.php`).
+- Vérifié sur un site de test (WordPress 7.1) : release proposée avec l'archive de GitHub, y compris quand WordPress.org répond pour le dossier `optimizr` ; rien de proposé depuis WordPress.org quand GitHub est injoignable ; secours quand l'API est limitée.
+
 ## [7.31.1] - 2026-12-01
 
 Point M6 de l'audit du 1er décembre. Rien ne change sur les sites : les fichiers livrés sont identiques, à l'octet près, à ceux de la 7.31.0. Ce qui change, c'est la façon de les produire.
