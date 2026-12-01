@@ -6,7 +6,7 @@ Chaque fonctionnalité est un **module** que l'on active ou désactive depuis le
 
 Optimizr est la version gratuite, publiable sur WordPress.org. Les fonctionnalités avancées (redirections et journal des 404, types de contenu, SEO local, pages spéciales, assistant IA, sitemap, sécurité complète…) sont dans l'extension séparée **[Optimizr Pro](https://github.com/Corteo/Optimizr-pro)**, qui se branche sur Optimizr par ses points d'extension et reprend les réglages existants.
 
-**Version actuelle :** 7.31.0 · [Historique des versions](CHANGELOG.md)
+**Version actuelle :** 7.31.1 · [Historique des versions](CHANGELOG.md)
 
 Pour les administrateurs, un menu **Optimizr** dans la barre d'administration (sur le site comme dans l'administration) ouvre le tableau de bord du plugin et chacun de ses onglets, l'assistant de configuration et le suivi des campagnes.
 
@@ -26,7 +26,7 @@ En option (onglet **Outils**, désactivée par défaut), une **barre flottante**
   - **Croisements** : « Jours de la semaine » (moyenne par jour, meilleur jour et jour le plus calme, sur 30 et 90 jours), « Ce que Google ne voit pas » (actions et pages où la part de conversions sans consentement est la plus forte, à partir de 5 conversions), évolution de chaque page par rapport à la période précédente et, avec WooCommerce, étapes d'achat dans le détail du jour. Ces cartes suivent les filtres.
   - **Appareil, heure, élément** (notés depuis la 7.29.0, table en version 2) : carte « Appareils » (mobile, tablette, ordinateur ; un clic filtre l'onglet, `?device=`), carte « Heures » (24 barres, puis jour de la semaine × créneau de trois heures et créneau le plus actif), carte « Ce qui est utilisé » (numéro appelé, adresse email, fichier, formulaire, texte du bouton, produit ajouté au panier), et dans le détail du jour « Ce qui a servi » et « Par heure ». L'appareil est un chiffre calculé par le navigateur, l'heure est celle du site, l'élément est un contenu du site : jamais une saisie du visiteur. Les conversions d'avant la mise à jour restent comptées, sans ce détail.
 - Toujours proposés, sans réglage : YouTube, Dailymotion, X (Twitter), Facebook, Google Maps sans clé.
-- Tarteaucitron est fourni avec ses seuls services utilisés par Optimizr (14 sur 238, extraits par `bin/tarteaucitron-services.js`) et ne contacte jamais tarteaucitron.io. Les lignes de la librairie modifiées par Optimizr portent le repère « Optimizr : » ; la liste de ces modifications, à reporter à chaque mise à jour de la librairie, est en tête de `bin/tarteaucitron-services.js`.
+- Tarteaucitron est fourni avec ses seuls services utilisés par Optimizr (14 sur 238, extraits par `bin/tarteaucitron-services.js`) et ne contacte jamais tarteaucitron.io. Les lignes de la librairie modifiées par Optimizr portent le repère « Optimizr : ». Ces retouches (quatre, listées dans `bin/tarteaucitron-services.js`) sont appliquées par le script lui-même, aux fichiers lisibles comme aux fichiers compacts `.min.js` : pour mettre Tarteaucitron à jour, on copie la nouvelle version par-dessus `assets/tarteaucitron` (en gardant `imgs/facebook_btns`) puis on lance `node bin/tarteaucitron-services.js`. Si Tarteaucitron a changé un passage retouché, le script s'arrête et dit lequel. L'intégration continue vérifie que les fichiers livrés sont bien ceux que le script produit (`--check`).
 - *Optimizr Pro :* Microsoft Clarity, Matomo, Hotjar, Google Ads, Pixel Meta, Google Fonts, Google Maps avec clé, reCAPTCHA, hCaptcha (définitions Tarteaucitron fournies par Optimizr Pro, qui le signale par la constante `HAPTIC_OPTIMIZR_PRO_COOKIE_SERVICES`) ; dans le suivi des campagnes, conversions Google Ads (et conversions améliorées), Pixel Meta avec évènements Lead, Contact et Schedule, validation du domaine Meta.
 
 ### SEO
@@ -254,7 +254,7 @@ css/, js/                Interface de la page d'options
 css/optimizr-tokens.css  Couleurs, rayons et ombres du système de design, partagés par toutes les feuilles de l'interface
                          (haptic_tokens_style() dans functions/assets.php, à passer en dépendance d'une nouvelle feuille)
 bin/                     Outils : build-wporg.sh (zip WordPress.org), check-version.sh, check-php.sh, run-tests.sh,
-                         build-translations.py, tarteaucitron-services.js (services Tarteaucitron fournis)
+                         build-translations.py, tarteaucitron-services.js (services Tarteaucitron fournis et retouches d'Optimizr)
 tests/                   Tests sans WordPress (scripts PHP autonomes lancés par bin/run-tests.sh, exclus des archives)
 .github/workflows/       Intégration continue (ci.yml) et archive des releases (release.yml)
 ```
@@ -289,7 +289,7 @@ Depuis 7.19.0, la version GitHub se met à jour depuis les releases publiques du
 
 Deux workflows GitHub Actions, dans `.github/workflows/` (exclus du zip WordPress.org et des archives des releases) :
 
-- **CI** (`ci.yml`), à chaque pull request et à chaque push sur `main` : syntaxe de tous les fichiers PHP et tests du dossier `tests/` de PHP 7.4 à PHP 8.4 (`bin/check-php.sh`, `bin/run-tests.sh`), numéro de version identique partout (`bin/check-version.sh`), et [Plugin Check](https://wordpress.org/plugins/plugin-check/) sur la version WordPress.org construite par `bin/build-wporg.sh`. Une erreur de Plugin Check fait échouer la CI ; ses avertissements sont affichés sans la bloquer.
+- **CI** (`ci.yml`), à chaque pull request et à chaque push sur `main` : syntaxe de tous les fichiers PHP et tests du dossier `tests/` de PHP 7.4 à PHP 8.4 (`bin/check-php.sh`, `bin/run-tests.sh`), numéro de version identique partout (`bin/check-version.sh`), fichiers de Tarteaucitron conformes à ce que produit `bin/tarteaucitron-services.js` (`--check`), et [Plugin Check](https://wordpress.org/plugins/plugin-check/) sur la version WordPress.org construite par `bin/build-wporg.sh`. Une erreur de Plugin Check fait échouer la CI ; ses avertissements sont affichés sans la bloquer.
 - **Release** (`release.yml`) : « Run workflow » (onglet Actions) avec le numéro `X.Y.Z` crée la release sur le dernier commit de `main` (tag `vX.Y.Z`, titre `X.Y.Z`, notes reprises de la section de la version dans CHANGELOG.md), puis y ajoute `optimizr-X.Y.Z.zip`, dont le dossier racine est `optimizr`. Une release publiée à la main passe par les mêmes vérifications : tag égal à `v` + la version du plugin, titre ramené à `X.Y.Z`, notes vides remplies, archive ajoutée. Relancé sur une release existante, il refait son archive. La branche `stable` n'est jamais modifiée.
 
 ### Version WordPress.org
