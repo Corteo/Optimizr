@@ -6,7 +6,7 @@ Chaque fonctionnalité est un **module** que l'on active ou désactive depuis le
 
 Optimizr est la version gratuite, publiable sur WordPress.org. Les fonctionnalités avancées (redirections et journal des 404, types de contenu, SEO local, pages spéciales, assistant IA, sitemap, sécurité complète…) sont dans l'extension séparée **[Optimizr Pro](https://github.com/Corteo/Optimizr-pro)**, qui se branche sur Optimizr par ses points d'extension et reprend les réglages existants.
 
-**Version actuelle :** 7.29.0 · [Historique des versions](CHANGELOG.md)
+**Version actuelle :** 7.30.0 · [Historique des versions](CHANGELOG.md)
 
 Pour les administrateurs, un menu **Optimizr** dans la barre d'administration (sur le site comme dans l'administration) ouvre le tableau de bord du plugin et chacun de ses onglets, l'assistant de configuration et le suivi des campagnes.
 
@@ -15,9 +15,9 @@ En option (onglet **Outils**, désactivée par défaut), une **barre flottante**
 ## Modules
 
 ### Cookies & RGPD
-- Bandeau de consentement [Tarteaucitron.js](https://tarteaucitron.io/) : position (haut, centre, bas), avec aperçu en direct. Apparence **Thème du site** (par défaut) : le bandeau et le panneau « Personnaliser » reprennent le fond, le texte, les polices et les boutons du thème (`js/optimizr-cookies-theme.js`), ou **Couleurs du bandeau**. Styles dans `css/optimizr-cookies.css` : textes toujours lisibles (contraste WCAG AA vérifié pour chaque fond), panneau plein écran sur téléphone.
-- Google Analytics 4 et Google Tag Manager, chargés uniquement après accord du visiteur.
-- Google Consent Mode v2 transmis automatiquement.
+- Bandeau de consentement [Tarteaucitron.js](https://tarteaucitron.io/) : position (haut, centre, bas), avec aperçu en direct. Apparence **Thème du site** (par défaut) : le bandeau et le panneau « Personnaliser » reprennent le fond, le texte, les polices et les boutons du thème (`js/optimizr-cookies-theme.js`), ou **Couleurs du bandeau** (fond du bandeau et du panneau, trois boutons, choisis dans l'onglet). Styles dans `css/optimizr-cookies.css` : textes toujours lisibles (contraste WCAG AA vérifié pour chaque fond), panneau plein écran sur téléphone.
+- Google Tag Manager, chargé uniquement après accord du visiteur.
+- Google Analytics 4 avec Google Consent Mode v2 (mode avancé de Tarteaucitron, `softConsentMode` à `false`) : avant l'accord du visiteur, la balise Google est chargée avec tous les consentements refusés, sans cookie (mesures anonymes) ; après, mesure complète.
 - **Suivi des campagnes** (menu **Optimizr › Suivi des campagnes**, et lien dans l'onglet Cookies & RGPD) : parcours guidé plein écran, dans le style de l'assistant de configuration, pour préparer des campagnes Google (et Meta avec Optimizr Pro). Étapes : objectif (Google, Meta), mesure d'audience (ID Google Analytics 4 ou conteneur Google Tag Manager, avec l'endroit où les trouver, format vérifié et mise en garde contre la double mesure), conversions, consentement (bandeau, politique de confidentialité, Consent Mode v2), récapitulatif. Il active le module Cookies & RGPD et le bandeau. L'écran final liste les vérifications à faire (Tag Assistant, temps réel, événements clés, association Google Ads).
 - **Conversions** (`functions/conversions.php`, `js/optimizr-conversions.js`) : formulaire envoyé, seulement si le message part (Contact Form 7 : `wpcf7mailsent` ; WPForms : `wpformsAjaxSubmitSuccess` ; Gravity Forms : `gform_confirmation_loaded` ; Fluent Forms : `fluentform_submission_success` ; Elementor Pro : `submit_success` ; Ninja Forms : `submit:response` du canal `forms` ; Formidable : `frmFormComplete` ; sans AJAX, message de confirmation de WPForms, Gravity Forms ou Formidable affiché par la page rechargée ; champs relevés à l'envoi et transmis en `inputs`), page de remerciement (chemins saisis dans l'assistant, `generate_lead` avec `page_path`), inscription à la lettre d'information (MailPoet et Brevo : réponse de leur requête AJAX lue dans l'évènement jQuery `ajaxSuccess` ; formulaire Brevo intégré depuis sibforms.com : panneau `#success-message` ; Mailchimp for WordPress : évènement `subscribed` de son API `mc4wp.forms` ; jamais au simple clic, et pas pour une adresse déjà inscrite), clic sur un numéro de téléphone (`tel:`), une adresse email (`mailto:`), WhatsApp (`wa.me`, `whatsapp.com`) un service de prise de rendez-vous (domaines saisis, Doctolib, Calendly et Planity proposés) un itinéraire (Google Maps, `maps.app.goo.gl`, Waze, Plans d'Apple, `geo:`), un élément de classe `optimizr-conversion` (`click_cta` avec `link_text`), un fichier à télécharger (PDF, Word, Excel, PowerPoint, ZIP… ou lien `download`), le formulaire d'avis Google (`g.page/r/…/review`, `writereview`) ou un réseau social ; avec WooCommerce, ajout au panier (évènement jQuery `added_to_cart`, évènement `wc-blocks_added_to_cart` des blocs, ou formulaire classique gardé en session pour la page suivante), page de commande et confirmation de commande (une fois par commande, méta `_haptic_conversion_sent`), avec `value` (hors livraison et taxes), `currency`, `items` et `transaction_id`. Chaque action choisie part vers Google Analytics 4 par `gtag()` (`generate_lead`, `click_phone`, `click_email`, `click_whatsapp`, `click_booking`, `click_directions`, `click_cta`, `click_review`, `click_social`, `add_to_cart`, `begin_checkout`, `purchase`, `sign_up` avec `method` (MailPoet, Brevo, Mailchimp) et `form_id`, `click_download` avec `file_name` et `file_extension` ; nom distinct du `file_download` de la mesure améliorée de GA4, pour ne rien compter deux fois), qui applique le Consent Mode v2, et vers Google Tag Manager par le dataLayer (évènement `optimizr_conversion`, avec `conversion_action` et `conversion_event`). Autres formulaires ou boutons : `window.optimizrConversion('form', { form_id: 'devis' })`.
 - L'onglet Cookies & RGPD affiche l'état du suivi (outils renseignés, conversions suivies) et la date de la dernière conversion vue pour chaque action.
@@ -26,7 +26,8 @@ En option (onglet **Outils**, désactivée par défaut), une **barre flottante**
   - **Croisements** : « Jours de la semaine » (moyenne par jour, meilleur jour et jour le plus calme, sur 30 et 90 jours), « Ce que Google ne voit pas » (actions et pages où la part de conversions sans consentement est la plus forte, à partir de 5 conversions), évolution de chaque page par rapport à la période précédente et, avec WooCommerce, étapes d'achat dans le détail du jour. Ces cartes suivent les filtres.
   - **Appareil, heure, élément** (notés depuis la 7.29.0, table en version 2) : carte « Appareils » (mobile, tablette, ordinateur ; un clic filtre l'onglet, `?device=`), carte « Heures » (24 barres, puis jour de la semaine × créneau de trois heures et créneau le plus actif), carte « Ce qui est utilisé » (numéro appelé, adresse email, fichier, formulaire, texte du bouton, produit ajouté au panier), et dans le détail du jour « Ce qui a servi » et « Par heure ». L'appareil est un chiffre calculé par le navigateur, l'heure est celle du site, l'élément est un contenu du site : jamais une saisie du visiteur. Les conversions d'avant la mise à jour restent comptées, sans ce détail.
 - Toujours proposés, sans réglage : YouTube, Dailymotion, X (Twitter), Facebook, Google Maps sans clé.
-- *Optimizr Pro :* Microsoft Clarity, Matomo, Hotjar, Google Ads, Pixel Meta, Google Fonts, Google Maps avec clé, reCAPTCHA, hCaptcha, couleurs du bandeau ; dans le suivi des campagnes, conversions Google Ads (et conversions améliorées), Pixel Meta avec évènements Lead, Contact et Schedule, validation du domaine Meta.
+- Tarteaucitron est fourni avec ses seuls services utilisés par Optimizr (14 sur 238, extraits par `bin/tarteaucitron-services.js`) et ne contacte jamais tarteaucitron.io. Les lignes de la librairie modifiées par Optimizr portent le repère « Optimizr : » ; la liste de ces modifications, à reporter à chaque mise à jour de la librairie, est en tête de `bin/tarteaucitron-services.js`.
+- *Optimizr Pro :* Microsoft Clarity, Matomo, Hotjar, Google Ads, Pixel Meta, Google Fonts, Google Maps avec clé, reCAPTCHA, hCaptcha (définitions Tarteaucitron fournies par Optimizr Pro, qui le signale par la constante `HAPTIC_OPTIMIZR_PRO_COOKIE_SERVICES`) ; dans le suivi des campagnes, conversions Google Ads (et conversions améliorées), Pixel Meta avec évènements Lead, Contact et Schedule, validation du domaine Meta.
 
 ### SEO
 - Titre et description par défaut construits à partir de variables (titre de la page, nom du site, résumé, catégorie, auteur…), avec aperçu Google et aperçu de partage social en direct.
@@ -153,12 +154,13 @@ Ouvrez le menu **Optimizr** dans la barre latérale de l'administration.
 | `haptic_media_panel_items` | filtre | Lignes d'état du panneau « Optimizr » de la médiathèque (`label`, `status` : ok, warn, off ou info, `text`, `link`, `link_label`). |
 | `haptic_media_panel_actions` | filtre | Boutons (HTML) du panneau de la médiathèque ; `window.optimizrMediaPanel` (`setStatus()`, `refresh()`) sert à leur script. |
 | `haptic_media_panel_enabled` | filtre | `false` masque le panneau pour une image. |
-| `haptic_dashboard_versions` | action | Lignes de la carte « Versions et licence » ; `haptic_dashboard_version_row()` affiche une ligne. |
+| `haptic_dashboard_versions` | action | Lignes de la carte « Versions » ; `haptic_dashboard_version_row()` affiche une ligne. |
 | `haptic_module_status` | filtre | État d'un module sur le tableau de bord. |
 | `haptic_dashboard_search` | action | Contenu de la carte « Google Search » du tableau de bord (Search Console d'Optimizr Pro) ; sans elle, la carte présente la Search Console. |
 | `haptic_dashboard_widget_metrics` | filtre | Indicateurs proposés dans le widget du tableau de bord WordPress : `label`, `default` (affiché d'office), `tile` (fonction qui renvoie la tuile, ou `null` sans donnée), `url` facultative. Une tuile : `label`, `value`, et au choix `detail`, `status` (ok, warn, bad), `delta` (`text`, `class` : is-up, is-down, is-flat), `url`. |
 | `haptic_dashboard_widget_show` | filtre | Renvoyer `false` pour ne pas afficher le widget du tableau de bord WordPress au compte connecté. |
-| `haptic_dashboard_aside` | action | Carte supplémentaire sous « Versions et licence » (Optimizr Pro antérieur à 1.13.0). |
+| `haptic_dashboard_aside` | action | Carte supplémentaire sous « Versions » (Optimizr Pro antérieur à 1.13.0). |
+| `haptic_dashboard_versions_title` | filtre | Titre de la carte « Versions » (Optimizr Pro : « Versions et licence »). |
 | `haptic_loaded` | action | Optimizr est chargé : point d'entrée des extensions. |
 | `haptic_activate` / `haptic_deactivate` | action | Activation et désactivation d'Optimizr. |
 | `haptic_settings_imported` | action | Réglages importés depuis l'onglet Outils. |
@@ -168,7 +170,7 @@ Ouvrez le menu **Optimizr** dans la barre latérale de l'administration.
 | `haptic_migration_finished` | action | Import depuis une autre extension terminé (sources, totaux). |
 | `haptic_cookie_services` | filtre | Services proposés dans l'onglet Cookies, par catégorie. |
 | `haptic_tarteaucitron_service` | filtre | Variables et services Tarteaucitron d'un service ajouté. |
-| `haptic_tac_color` | filtre | Couleur du bandeau (valeur par défaut d'Optimizr). |
+| `haptic_tac_color` | filtre | Couleur du bandeau (choisie dans l'onglet Cookies, sinon valeur par défaut). |
 | `haptic_cookies_consent_note` | filtre | Texte de l'encadré sur les modes de consentement (onglet Cookies). |
 | `haptic_seo_post_types` | filtre | Types de contenu qui ont la metabox SEO. |
 | `haptic_seo_metabox_after_description` | action | Contenu ajouté sous le champ description de la metabox SEO. |
@@ -180,7 +182,8 @@ Ouvrez le menu **Optimizr** dans la barre latérale de l'administration.
 | `haptic_sec_welcome_steps` | filtre | Étapes de cet écran (clé => obligatoire), comme la passkey d'Optimizr Pro. |
 | `haptic_sec_welcome_enqueue` / `haptic_sec_welcome_content` | action | Scripts et contenu d'une étape de cet écran. |
 | `haptic_onboarding_steps` | filtre | Étapes de l'assistant (une étape peut fournir sa fonction `render`). |
-| `haptic_onboarding_account_toggles`, `haptic_onboarding_security_toggles`, `haptic_onboarding_seo_toggles`, `haptic_onboarding_cookie_fields`, `haptic_onboarding_save` | filtre | Champs de l'assistant et enregistrement (`haptic_onboarding_account_toggles` : connexion des comptes, comme les passkeys d'Optimizr Pro). |
+| `haptic_onboarding_account_toggles`, `haptic_onboarding_security_toggles`, `haptic_onboarding_seo_toggles`, `haptic_onboarding_cookie_fields`, `haptic_onboarding_save` | filtre | Champs de l'assistant et enregistrement (`haptic_onboarding_account_toggles` : connexion des comptes, comme les passkeys d'Optimizr Pro). `haptic_onboarding_save` reçoit les champs déjà nettoyés. |
+| `haptic_onboarding_textarea_fields` | filtre | Champs de l'assistant sur plusieurs lignes, nettoyés par `sanitize_textarea_field()` (les autres par `sanitize_text_field()`). |
 | `haptic_onboarding_seo_fields`, `haptic_onboarding_step_after`, `haptic_onboarding_print_scripts`, `haptic_onboarding_illustration` | action | Contenu ajouté aux étapes de l'assistant. |
 | `haptic_campaigns_goals`, `haptic_campaigns_steps`, `haptic_campaigns_save`, `haptic_campaigns_checks`, `haptic_campaigns_status_rows` | filtre | Suivi des campagnes : objectifs, étapes (même format que l'assistant, avec `illu`), enregistrement, vérifications de l'écran final, lignes de l'état du suivi. |
 | `haptic_conversion_actions`, `haptic_conversion_events`, `haptic_conversions_front_config` | filtre | Actions suivies comme conversions, évènements GA4 et Meta de chacune, configuration lue par `js/optimizr-conversions.js`. |
@@ -249,7 +252,8 @@ assets/qrcode-generator/ Bibliothèque de QR code (MIT) pour la mise en place de
 css/, js/                Interface de la page d'options
 css/optimizr-tokens.css  Couleurs, rayons et ombres du système de design, partagés par toutes les feuilles de l'interface
                          (haptic_tokens_style() dans functions/assets.php, à passer en dépendance d'une nouvelle feuille)
-bin/                     Outils : build-wporg.sh (zip WordPress.org), check-version.sh, check-php.sh, build-translations.py
+bin/                     Outils : build-wporg.sh (zip WordPress.org), check-version.sh, check-php.sh, build-translations.py,
+                         tarteaucitron-services.js (services Tarteaucitron fournis)
 .github/workflows/       Intégration continue (ci.yml) et archive des releases (release.yml)
 ```
 
@@ -291,7 +295,7 @@ Deux workflows GitHub Actions, dans `.github/workflows/` (exclus du zip WordPres
 Le plugin existe en deux distributions construites à partir du même code :
 
 - **GitHub** (ce dépôt tel quel) : mises à jour depuis les releases GitHub (`functions/github-updates.php`), jusqu'à ce que WordPress.org connaisse Optimizr.
-- **WordPress.org** : le répertoire interdit les mises à jour venant d'ailleurs. `bin/build-wporg.sh [slug]` produit `dist/<slug>-<version>.zip` sans les fichiers de développement (liste dans `.distignore`), et retire des fichiers PHP les lignes marquées `build:github-only`. Le script échoue s'il trouve un système de mise à jour hors WordPress.org ou un fichier caché, ou si `Contributors` n'est pas renseigné dans `readme.txt`. Les icônes et bannières de la fiche WordPress.org sont dans `.wordpress-org/`, à envoyer dans le dossier `assets/` du dépôt SVN (pas dans le zip).
+- **WordPress.org** : le répertoire interdit les mises à jour venant d'ailleurs. `bin/build-wporg.sh [slug]` produit `dist/<slug>-<version>.zip` sans les fichiers de développement (liste dans `.distignore`), retire les traductions (seul le `.pot` reste : WordPress.org les fournit par translate.wordpress.org) et retire des fichiers PHP les lignes marquées `build:github-only` (dont le chargement des traductions fournies). Le script échoue s'il trouve un système de mise à jour hors WordPress.org ou un fichier caché, ou si `Contributors` n'est pas renseigné dans `readme.txt`. Les icônes et bannières de la fiche WordPress.org sont dans `.wordpress-org/`, à envoyer dans le dossier `assets/` du dépôt SVN (pas dans le zip).
 
 Plugin Check se passe sur ce zip, installé dans un dossier `optimizr` : sur la version GitHub, il signale à tort `bin/`, les fichiers cachés et, si le dossier s'appelle `Optimizr`, chaque texte traduit (domaine `optimizr` attendu égal au nom du dossier).
 
@@ -303,7 +307,7 @@ Une migration à exécuter une seule fois se place dans `haptic_options_maybe_up
 
 ## Auteur
 
-Alexandre Vergnaud · [alexandrevergnaud.fr](https://alexandrevergnaud.fr/) · Site du plugin : [optimizr.hapticstudio.fr](https://optimizr.hapticstudio.fr/)
+Alexandre Vergnaud · [alexandrevergnaud.fr](https://alexandrevergnaud.fr/) · Site du plugin : [optimizr.fr](https://optimizr.fr/)
 
 ## Licence
 

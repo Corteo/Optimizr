@@ -2543,8 +2543,8 @@ msgid "Clear"
 msgstr "Vider"
 
 #: functions/dashboard.php
-msgid "Versions and licence"
-msgstr "Versions et licence"
+msgid "Versions"
+msgstr "Versions"
 
 #: functions/dashboard.php
 msgid "Up to date"
@@ -4609,3 +4609,16 @@ msgstr "Toutes les actions suivies remontent."
 #: functions/dashboard-widget.php
 msgid "Tracking: %s"
 msgstr "Suivi : %s"
+
+#: functions/admin-ui.php
+#. translators: %s: installed Optimizr Pro version
+msgid "Update Optimizr Pro (version %s installed): until then, its cookie banner services (Microsoft Clarity, Matomo, Hotjar, Google Ads, Meta Pixel, Google Fonts, Google Maps with a key, reCAPTCHA, hCaptcha) are not loaded."
+msgstr "Mettez à jour Optimizr Pro (version %s installée) : d'ici là, ses services du bandeau de cookies (Microsoft Clarity, Matomo, Hotjar, Google Ads, Pixel Meta, Google Fonts, Google Maps avec clé, reCAPTCHA, hCaptcha) ne sont pas chargés."
+
+#: functions/cookies.php
+msgid "Colors"
+msgstr "Couleurs"
+
+#: functions/cookies.php
+msgid "Used with the \"Banner colors\" appearance. The ratio shown measures how readable the text is on each button (4.5:1 minimum)."
+msgstr "Utilisées avec l'apparence « Couleurs du bandeau ». Le rapport indiqué mesure la lisibilité du texte de chaque bouton (4,5:1 minimum)."

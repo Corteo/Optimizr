@@ -239,6 +239,28 @@ add_action('admin_notices', function () {
     echo '<div class="notice notice-warning"><p>' . esc_html($message) . '</p></div>';
 });
 
+/*
+ * Services du bandeau de cookies d'Optimizr Pro (Clarity, Matomo, Google Ads…). Depuis Optimizr 7.30.0, la librairie
+ * fournie ne contient plus que les services du module Cookies : Optimizr Pro apporte les définitions des siens et le
+ * signale par la constante HAPTIC_OPTIMIZR_PRO_COOKIE_SERVICES. Un Optimizr Pro qui ne la définit pas est antérieur :
+ * ses services ne se chargent plus jusqu'à sa mise à jour. Rappel sur la page d'Optimizr et la liste des extensions.
+ */
+add_action('admin_notices', function () {
+    if (!haptic_is_pro() || haptic_pro_is_outdated() || defined('HAPTIC_OPTIMIZR_PRO_COOKIE_SERVICES') || !current_user_can('update_plugins')) {
+        return;
+    }
+    $screen = get_current_screen();
+    if (!$screen || !in_array($screen->id, [HAPTIC_OPTIMIZR_ADMIN_HOOK, 'plugins'], true)) {
+        return;
+    }
+    $message = sprintf(
+        /* translators: %s: installed Optimizr Pro version */
+        __('Update Optimizr Pro (version %s installed): until then, its cookie banner services (Microsoft Clarity, Matomo, Hotjar, Google Ads, Meta Pixel, Google Fonts, Google Maps with a key, reCAPTCHA, hCaptcha) are not loaded.', 'optimizr'),
+        HAPTIC_OPTIMIZR_PRO_VERSION
+    );
+    echo '<div class="notice notice-warning"><p>' . esc_html($message) . '</p></div>';
+});
+
 function haptic_current_tab()
 {
     // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- onglet affiché, lecture seule
