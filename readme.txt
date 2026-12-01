@@ -4,7 +4,7 @@ Tags: seo, cookies, gdpr, security, cache
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 7.31.0
+Stable tag: 7.31.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -101,6 +101,9 @@ You choose when deactivating the plugin, or in the Tools tab. By default, settin
 When you turn it on, Optimizr writes wp-content/advanced-cache.php, adds define('WP_CACHE', true); to wp-config.php and stores pages in wp-content/cache/optimizr. The browser cache rules go into a "# BEGIN Optimizr Cache" block of .htaccess. All of this is removed when you turn the feature, the module or the plugin off. If another cache plugin is active, the page cache stays off.
 
 == Changelog ==
+
+= 7.31.1 =
+* Maintenance: the few lines Optimizr changes in the Tarteaucitron library are now applied by the build script instead of by hand, and checked on every change. Nothing changes on your site.
 
 = 7.31.0 =
 * Page cache: plugins can now declare HTTP headers sent with every page served from the cache (`haptic_cache_headers` and `haptic_cache_https_headers` filters). A cached page is sent before WordPress loads, so headers added in PHP were missing from it. Optimizr Pro 1.32.0 uses this for its security headers.

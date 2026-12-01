@@ -1,6 +1,7 @@
 # Intégration continue : à chaque pull request et à chaque push sur main.
 # - syntaxe PHP et tests du dossier tests/ de PHP 7.4 (minimum déclaré) à PHP 8.4 ;
 # - numéro de version identique partout (bin/check-version.sh) ;
+# - fichiers de Tarteaucitron conformes à ce que produit bin/tarteaucitron-services.js (services fournis, retouches) ;
 # - Plugin Check (contrôles de WordPress.org) sur la version WordPress.org (bin/build-wporg.sh).
 name: CI
 
@@ -40,6 +41,14 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: bin/check-version.sh
+
+  tarteaucitron:
+    name: Tarteaucitron
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      # Node.js est fourni avec ubuntu-latest ; le script n'a aucune dépendance
+      - run: node bin/tarteaucitron-services.js --check
 
   plugin-check:
     name: Plugin Check

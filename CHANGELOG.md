@@ -4,6 +4,21 @@ Toutes les évolutions notables d'Optimizr sont consignées ici.
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et la numérotation suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
+## [7.31.1] - 2026-12-01
+
+Point M6 de l'audit du 1er décembre. Rien ne change sur les sites : les fichiers livrés sont identiques, à l'octet près, à ceux de la 7.31.0. Ce qui change, c'est la façon de les produire.
+
+### Modifié
+- **Les retouches d'Optimizr dans Tarteaucitron sont appliquées par le script** (`bin/tarteaucitron-services.js`). Optimizr modifie quatre passages de la librairie : le refus du Consent Mode envoyé seulement après un vrai refus du visiteur (six services `gcm*`), la version ajoutée à l'adresse du fichier des services, le cas particulier de `cdn.jsdelivr.net` retiré, et l'envoi de statistiques à tarteaucitron.io retiré. Jusqu'ici, chaque mise à jour de Tarteaucitron obligeait à les refaire à la main, deux fois : dans le fichier lisible et dans le fichier compact (`.min.js`). Un oubli aurait par exemple rétabli l'appel à tarteaucitron.io sans que rien ne le signale.
+- Le script part maintenant de la version d'origine de Tarteaucitron et produit les quatre fichiers livrés : `tarteaucitron.js`, `tarteaucitron.min.js`, `tarteaucitron.services.js` et `tarteaucitron.services.min.js`. Une retouche déjà en place est laissée telle quelle, donc le script peut être relancé sans risque. Si Tarteaucitron a changé un passage retouché, le script s'arrête et dit lequel, au lieu de livrer un fichier sans la retouche.
+- Mise à jour de Tarteaucitron, désormais : copier la nouvelle version par-dessus `assets/tarteaucitron` (en gardant `imgs/facebook_btns`), puis lancer `node bin/tarteaucitron-services.js`.
+
+### Ajouté
+- **Contrôle dans l'intégration continue** (`node bin/tarteaucitron-services.js --check`, tâche « Tarteaucitron » de `ci.yml`). À chaque changement, il vérifie que les quatre fichiers livrés sont exactement ceux que le script produit : les 14 services attendus, les quatre retouches en place, rien de modifié à la main.
+
+### À savoir
+- Vérifié en repartant du paquet d'origine `tarteaucitronjs` 1.21.0 : le script reproduit à l'identique les quatre fichiers livrés, ainsi que le fichier des services d'Optimizr Pro.
+
 ## [7.31.0] - 2026-12-01
 
 Moitié « gratuit » du point M3 de l'audit du 1er décembre : les en-têtes de sécurité manquaient sur les pages servies par le cache. Optimizr Pro 1.32.0 apporte l'autre moitié.
