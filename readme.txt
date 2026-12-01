@@ -4,7 +4,7 @@ Tags: seo, cookies, gdpr, security, cache
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 7.33.0
+Stable tag: 7.34.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -101,6 +101,11 @@ You choose when deactivating the plugin, or in the Tools tab. By default, settin
 When you turn it on, Optimizr writes wp-content/advanced-cache.php, adds define('WP_CACHE', true); to wp-config.php and stores pages in wp-content/cache/optimizr. The browser cache rules go into a "# BEGIN Optimizr Cache" block of .htaccess. All of this is removed when you turn the feature, the module or the plugin off. If another cache plugin is active, the page cache stays off.
 
 == Changelog ==
+
+= 7.34.0 =
+* SEO: a content hidden from Google now gets "noindex, follow" instead of "noindex, nofollow": the page leaves the search results, the links it contains are still followed. The haptic_seo_noindex_nofollow filter brings the previous behaviour back.
+* SEO: the publication date variable follows the date format of the site (Settings > General) instead of dd/mm/yyyy.
+* SEO: pattern variables can also be written in English ({page_title}, {site_name}, {excerpt}...).
 
 = 7.33.0 =
 * Security: the Google API key of the Audit tab is now encrypted in the database (and so are the API keys of Optimizr Pro, from Optimizr Pro 1.34.4). Nothing to do: existing keys are encrypted on the next visit to the admin. If the security keys of wp-config.php change, the API keys must be entered again.

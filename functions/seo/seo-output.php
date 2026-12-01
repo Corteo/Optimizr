@@ -11,6 +11,27 @@ function haptic_seo_variable_codes()
 }
 
 /**
+ * Écriture anglaise des variables de motif : les codes d'origine sont en français ({titre_page}), ce qui ne dit rien
+ * à qui écrit un motif à la main dans une autre langue (import, connecteur IA, code). Les deux écritures donnent le
+ * même résultat ; l'éditeur de motifs continue d'enregistrer les codes d'origine.
+ *
+ * @return array écriture anglaise => code d'origine
+ */
+function haptic_seo_variable_aliases()
+{
+    return [
+        '{page_title}'       => '{titre_page}',
+        '{site_name}'        => '{nom_site}',
+        '{tagline}'          => '{slogan}',
+        '{category}'         => '{categorie}',
+        '{excerpt}'          => '{resume}',
+        '{author}'           => '{auteur}',
+        '{content_type}'     => '{type_contenu}',
+        '{publication_date}' => '{date_publication}',
+    ];
+}
+
+/**
  * Valeur d'une variable de motif pour un contenu.
  * Calculée une seule fois par contenu et par requête : titre, description, JSON-LD et en-tête
  * des thèmes classiques résolvent le même contenu plusieurs fois, et le résumé d'un contenu
@@ -51,7 +72,8 @@ function haptic_seo_variable($code, $post_id)
             $value = get_post_type_object(get_post_type($post_id))->labels->singular_name;
             break;
         case '{date_publication}':
-            $value = get_the_date('d/m/Y', $post_id);
+            // Format de date du site (Réglages › Général), et non plus « jj/mm/aaaa » imposé
+            $value = get_the_date('', $post_id);
             break;
         default:
             $value = '';
@@ -85,6 +107,10 @@ function haptic_seo_variables($post_id)
     foreach (haptic_seo_variable_codes() as $code) {
         $values[$code] = haptic_seo_variable($code, $post_id);
     }
+    // Écriture anglaise : mêmes valeurs, pour l'aperçu de l'onglet SEO
+    foreach (haptic_seo_variable_aliases() as $alias => $code) {
+        $values[$alias] = $values[$code];
+    }
 
     return $values;
 }
@@ -94,6 +120,9 @@ function haptic_generate_seo_content($pattern, $post_id)
     // Même résultat qu'un str_replace() de toutes les variables dans cet ordre (une valeur peut
     // elle-même contenir une variable), mais seules les variables présentes sont calculées
     $text = $pattern;
+    if (strpos((string) $text, '{') !== false) {
+        $text = strtr((string) $text, haptic_seo_variable_aliases());
+    }
     foreach (haptic_seo_variable_codes() as $code) {
         if (strpos((string) $text, $code) !== false) {
             $text = str_replace($code, haptic_seo_variable($code, $post_id), $text);
@@ -304,14 +333,23 @@ function haptic_generate_meta_tags()
 }
 add_action('wp_head', 'haptic_generate_meta_tags');
 
-// Contenu marqué « ne pas indexer » dans la metabox (page « Articles » comprise) : ni indexé ni ses liens
-// suivis (filtre de WordPress, une seule balise meta robots par page)
-add_filter('wp_robots', function ($robots) {
+/**
+ * Contenu marqué « ne pas indexer » dans la metabox (page « Articles » comprise) : « noindex, follow » (filtre de
+ * WordPress, une seule balise meta robots par page). La page sort des résultats de recherche, mais ses liens restent
+ * suivis : c'est ce que fait WordPress lui-même (pages de recherche) et ce que recommandent les moteurs. Jusqu'à la
+ * 7.33.0, « nofollow » était ajouté : les pages liées depuis un contenu masqué perdaient ces liens sans raison.
+ * Le filtre haptic_seo_noindex_nofollow (false par défaut) rétablit « noindex, nofollow », pour tous les contenus
+ * masqués ou pour certains (identifiant du contenu en second argument).
+ */
+function haptic_seo_noindex_robots($robots)
+{
     $post_id = haptic_seo_queried_post_id();
-    if ($post_id && get_post_meta($post_id, '_haptic_noindex', true)) {
-        $robots['noindex'] = true;
-        $robots['nofollow'] = true;
-        unset($robots['follow'], $robots['max-image-preview']);
+    if (!$post_id || !get_post_meta($post_id, '_haptic_noindex', true)) {
+        return $robots;
     }
+    $robots['noindex'] = true;
+    unset($robots['follow'], $robots['nofollow'], $robots['max-image-preview']);
+    $robots[apply_filters('haptic_seo_noindex_nofollow', false, $post_id) ? 'nofollow' : 'follow'] = true;
     return $robots;
-});
+}
+add_filter('wp_robots', 'haptic_seo_noindex_robots');
