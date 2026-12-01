@@ -3440,6 +3440,15 @@ msgid "Many abandoned carts"
 msgstr "Beaucoup de paniers abandonnés"
 
 #: functions/tracking.php
+msgid "Unusually many conversion signals"
+msgstr "Signaux de conversion inhabituellement nombreux"
+
+#. translators: %s: date
+#: functions/tracking.php
+msgid "On %s, the daily limit of the counting table was reached: conversions were still counted, but without device, time or element, and the last ones may have been ignored. A robot is probably calling the counter. If your site really is that busy, a developer can raise the limit (haptic_tracking_daily_rows filter)."
+msgstr "Le %s, la limite quotidienne de la table de comptage a été atteinte : les conversions ont continué d'être comptées, mais sans appareil, heure ni élément, et les dernières ont pu être ignorées. Un robot appelle probablement le compteur. Si votre site est réellement aussi actif, un développeur peut relever la limite (filtre haptic_tracking_daily_rows)."
+
+#: functions/tracking.php
 msgid "%s of the products added to the cart do not reach the checkout."
 msgstr "%s des produits ajoutés au panier n’arrivent pas jusqu’à la commande."
 

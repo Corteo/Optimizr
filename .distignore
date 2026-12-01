@@ -10,6 +10,7 @@
 .DS_Store
 node_modules
 bin
+tests
 dist
 misc
 logs

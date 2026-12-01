@@ -109,7 +109,9 @@
             var body = new FormData();
             body.append('action', 'haptic_conversion_seen');
             body.append('type', action);
-            body.append('page', window.location.pathname);
+            // Chemin de la page et sa signature, écrits par le site : le compteur refuse une adresse inventée
+            body.append('page', config.page || window.location.pathname);
+            if (config.sig) body.append('sig', config.sig);
             body.append('consent', consentState());
             body.append('device', deviceType());
             body.append('element', (element || elementOf(action, params)).slice(0, 100));

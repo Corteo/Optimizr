@@ -52,16 +52,28 @@ function haptic_cookie_service_id($service, $key = 'ID')
 }
 
 /** Configuration lue par js/optimizr-conversions.js, ou null si rien n'est à suivre. */
-function haptic_conversions_front_config()
+/**
+ * Actions suivies sur ce site : celles cochées dans l'assistant campagnes. Le rendez-vous et la page de remerciement
+ * ne comptent que si leurs domaines ou leurs pages sont renseignés. Ce sont les seules que le navigateur envoie, et
+ * les seules que le compteur accepte (haptic_conversion_seen()).
+ */
+function haptic_conversions_enabled_actions()
 {
     $settings = haptic_conversions_settings();
     $actions = array_keys(array_filter($settings['actions']));
     if (!$settings['booking']) {
-        $actions = array_values(array_diff($actions, ['booking']));
+        $actions = array_diff($actions, ['booking']);
     }
     if (!$settings['thankyou']) {
-        $actions = array_values(array_diff($actions, ['thankyou']));
+        $actions = array_diff($actions, ['thankyou']);
     }
+    return array_values(array_intersect($actions, array_keys(haptic_conversion_events())));
+}
+
+function haptic_conversions_front_config()
+{
+    $settings = haptic_conversions_settings();
+    $actions = haptic_conversions_enabled_actions();
     if (!$actions) {
         return null;
     }
@@ -93,6 +105,12 @@ add_action('haptic_before_enqueue_scripts', function () {
     if (!$config) {
         return;
     }
+    // Chemin de cette page et sa signature : le compteur de l'onglet Suivi n'accepte que les pages que le site a
+    // réellement servies (haptic_tracking_page_allowed()). La signature ne dépend que du chemin : elle reste valable
+    // dans une page gardée en cache.
+    // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- nettoyé par haptic_tracking_clean_page()
+    $config['page'] = haptic_tracking_clean_page(isset($_SERVER['REQUEST_URI']) ? wp_unslash($_SERVER['REQUEST_URI']) : '/');
+    $config['sig'] = haptic_tracking_page_signature($config['page']);
     wp_enqueue_script('optimizr-conversions', HAPTIC_OPTIMIZR_URL . 'js/optimizr-conversions.js', [], HAPTIC_OPTIMIZR_VERSION, true);
     wp_add_inline_script('optimizr-conversions', 'window.optimizrConversions = ' . wp_json_encode($config, JSON_HEX_TAG) . ';', 'before');
 });
@@ -210,21 +228,34 @@ add_action('wp_ajax_nopriv_haptic_conversion_seen', 'haptic_conversion_seen');
 /**
  * Signal envoyé par le navigateur à chaque conversion : date de la dernière conversion par action (au plus une
  * écriture toutes les 5 minutes) et compte du jour pour l'onglet Suivi (functions/tracking.php). Sans nonce : la page
- * peut venir du cache. Ni cookie ni donnée du visiteur ; au plus 30 signaux par minute et par adresse IP. Le montant
- * d'une commande est relu sur la commande, comptée une seule fois. Le type d'appareil (1 mobile, 2 tablette,
- * 3 ordinateur) et l'élément utilisé (contenu du site, jamais une saisie du visiteur) accompagnent le compte.
+ * peut venir du cache. Ni cookie ni donnée du visiteur. Le montant d'une commande est relu sur la commande, comptée
+ * une seule fois. Le type d'appareil (1 mobile, 2 tablette, 3 ordinateur) et l'élément utilisé (contenu du site,
+ * jamais une saisie du visiteur) accompagnent le compte.
+ *
+ * L'appel est public, donc ouvert aux robots. Ce qui le borne (7.30.1) :
+ * - seules les actions suivies sur ce site sont acceptées, et seulement si le bandeau de cookies est actif (le
+ *   script qui envoie le signal n'est chargé que dans ce cas) ;
+ * - la page doit être une adresse que le site a servie : chemin signé par le site, ou à défaut l'accueil ou un
+ *   contenu publié (haptic_tracking_page_allowed()) ;
+ * - au plus 30 signaux par minute et par adresse IP, celle du visiteur derrière un proxy déclaré dans l'onglet
+ *   Sécurité (haptic_tracking_throttled()) ;
+ * - le nombre de lignes créées par jour dans la table est plafonné (haptic_tracking_record()).
  */
 function haptic_conversion_seen()
 {
     // phpcs:disable WordPress.Security.NonceVerification.Missing -- signal public sans effet sensible, voir ci-dessus
     $action = isset($_POST['type']) ? sanitize_key(wp_unslash($_POST['type'])) : '';
-    if (!isset(haptic_conversion_events()[$action])) {
+    if (!get_option('haptic_option_enable_tarteaucitron') || !in_array($action, haptic_conversions_enabled_actions(), true)) {
         wp_die('', '', ['response' => 400]);
     }
     if (haptic_tracking_throttled()) {
         wp_die('', '', ['response' => 429]);
     }
-    $page = haptic_tracking_clean_page(isset($_POST['page']) ? wp_unslash($_POST['page']) : '/'); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- nettoyé par haptic_tracking_clean_page()
+    // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- vérifié et nettoyé par haptic_tracking_page_allowed()
+    $page = haptic_tracking_page_allowed(isset($_POST['page']) ? wp_unslash($_POST['page']) : '/', isset($_POST['sig']) ? sanitize_key(wp_unslash($_POST['sig'])) : '');
+    if ($page === null) {
+        wp_die('', '', ['response' => 400]);
+    }
     $consent = isset($_POST['consent']) ? absint($_POST['consent']) : 2;
     $order_ref = isset($_POST['order']) ? explode(':', sanitize_text_field(wp_unslash($_POST['order'])), 2) : [];
     $detail = [
