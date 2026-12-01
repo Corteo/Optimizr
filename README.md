@@ -6,7 +6,7 @@ Chaque fonctionnalité est un **module** que l'on active ou désactive depuis le
 
 Optimizr est la version gratuite, publiable sur WordPress.org. Les fonctionnalités avancées (redirections et journal des 404, types de contenu, SEO local, pages spéciales, assistant IA, sitemap, sécurité complète…) sont dans l'extension séparée **[Optimizr Pro](https://github.com/Corteo/Optimizr-pro)**, qui se branche sur Optimizr par ses points d'extension et reprend les réglages existants.
 
-**Version actuelle :** 7.33.0 · [Historique des versions](CHANGELOG.md)
+**Version actuelle :** 7.34.0 · [Historique des versions](CHANGELOG.md)
 
 Pour les administrateurs, un menu **Optimizr** dans la barre d'administration (sur le site comme dans l'administration) ouvre le tableau de bord du plugin et chacun de ses onglets, l'assistant de configuration et le suivi des campagnes.
 
@@ -31,9 +31,9 @@ En option (onglet **Outils**, désactivée par défaut), une **barre flottante**
 - *Optimizr Pro :* Microsoft Clarity, Matomo, Hotjar, Google Ads, Pixel Meta, Google Fonts, Google Maps avec clé, reCAPTCHA, hCaptcha (définitions Tarteaucitron fournies par Optimizr Pro, qui le signale par la constante `HAPTIC_OPTIMIZR_PRO_COOKIE_SERVICES`) ; dans le suivi des campagnes, conversions Google Ads (et conversions améliorées), Pixel Meta avec évènements Lead, Contact et Schedule, validation du domaine Meta.
 
 ### SEO
-- Titre et description par défaut construits à partir de variables (titre de la page, nom du site, résumé, catégorie, auteur…), avec aperçu Google et aperçu de partage social en direct.
+- Titre et description par défaut construits à partir de variables (titre de la page, nom du site, résumé, catégorie, auteur…), avec aperçu Google et aperçu de partage social en direct. Les variables s'insèrent par des étiquettes ; écrites à la main, elles s'acceptent en français (`{titre_page}`, `{nom_site}`, `{slogan}`, `{categorie}`, `{resume}`, `{auteur}`, `{type_contenu}`, `{date_publication}`) comme en anglais (`{page_title}`, `{site_name}`, `{tagline}`, `{category}`, `{excerpt}`, `{author}`, `{content_type}`, `{publication_date}`). La date de publication suit le format de date du site.
 - Balises OpenGraph (titre, description, image).
-- Boîte « SEO & partage » dans l'éditeur, en deux colonnes : titre, description et image personnalisés (image choisie dans la médiathèque), compteurs de caractères, aperçus Google et partage, résumé en tête et interrupteur « Visible dans Google » (noindex).
+- Boîte « SEO & partage » dans l'éditeur, en deux colonnes : titre, description et image personnalisés (image choisie dans la médiathèque), compteurs de caractères, aperçus Google et partage, résumé en tête et interrupteur « Visible dans Google ». Un contenu masqué reçoit la balise `noindex, follow` : il sort des résultats de recherche, ses liens restent suivis.
 - Carte « Page d'accueil » de l'onglet SEO (`functions/seo/seo-home.php`) : quand l'accueil affiche les derniers articles, titre, description et image de partage de l'accueil, avec compteurs de caractères et choix de l'image dans la médiathèque. Quand l'accueil est une page statique, la carte renvoie vers la boîte « SEO & partage » de cette page, seul endroit où la régler, et vers celle de la page « Articles » s'il y en a une.
 - Page « Articles » (Réglages › Lecture) : sa boîte « SEO & partage » s'applique à la liste des articles qu'elle affiche, pages suivantes comprises (titre, description, image de partage, « Visible dans Google »).
 - *Optimizr Pro :* sitemap XML, plan du site, robots.txt, options d'indexation, codes de vérification, IndexNow, données structurées, chiffres de la Search Console (clics, impressions, requêtes, pages).
@@ -174,6 +174,7 @@ Ouvrez le menu **Optimizr** dans la barre latérale de l'administration.
 | `haptic_tac_color` | filtre | Couleur du bandeau (choisie dans l'onglet Cookies, sinon valeur par défaut). |
 | `haptic_cookies_consent_note` | filtre | Texte de l'encadré sur les modes de consentement (onglet Cookies). |
 | `haptic_seo_post_types` | filtre | Types de contenu qui ont la metabox SEO. |
+| `haptic_seo_noindex_nofollow` | filtre | `true` pour qu'un contenu masqué de Google reçoive `noindex, nofollow` au lieu de `noindex, follow` (identifiant du contenu en second argument). |
 | `haptic_seo_metabox_after_description` | action | Contenu ajouté sous le champ description de la metabox SEO. |
 | `haptic_sec_protections` / `haptic_sec_environment_checks` | filtre | Protections et vérifications du bilan de l'onglet Sécurité. |
 | `haptic_sec_login` | action | Connexion terminée (après le code de double authentification s'il y en a un), à la place de `wp_login`. |

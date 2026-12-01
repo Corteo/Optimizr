@@ -4,6 +4,23 @@ Toutes les évolutions notables d'Optimizr sont consignées ici.
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et la numérotation suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
+## [7.34.0] - 2026-12-01
+
+Point F7 de l'audit du 1er décembre : trois détails du module SEO.
+
+### Modifié
+- **Un contenu masqué de Google reçoit `noindex, follow` au lieu de `noindex, nofollow`** (`functions/seo/seo-output.php`, `haptic_seo_noindex_robots()`). L'interrupteur « Visible dans Google » sert à sortir une page des résultats de recherche (mentions légales, page de remerciement). Jusqu'ici, Optimizr demandait en plus aux moteurs de ne suivre aucun lien de cette page : les pages qu'elle citait perdaient ces liens sans raison. La page reste masquée, ses liens sont de nouveau suivis. C'est ce que fait WordPress lui-même pour ses pages de recherche. Pour revenir à l'ancien comportement, sur tous les contenus masqués ou sur certains : filtre `haptic_seo_noindex_nofollow`.
+- **La variable « Date de publication » suit le format de date du site** (Réglages › Général) au lieu du format `jj/mm/aaaa` imposé. Sur un site en français, « 01/12/2026 » devient par exemple « 1 décembre 2026 » ; sur un site en anglais, « December 1, 2026 ».
+
+### Ajouté
+- **Les variables des motifs s'écrivent aussi en anglais** : `{page_title}`, `{site_name}`, `{tagline}`, `{category}`, `{excerpt}`, `{author}`, `{content_type}`, `{publication_date}`. Les codes d'origine sont en français (`{titre_page}`, `{nom_site}`…), ce qui ne dit rien à qui écrit un motif à la main dans une autre langue. Les deux écritures donnent le même résultat et peuvent se mélanger. L'éditeur de motifs, où les variables sont des étiquettes traduites, continue d'enregistrer les codes d'origine : rien ne change pour les motifs existants.
+- Test automatique `tests/seo-variables.php` (23 vérifications).
+
+### À savoir
+- Le changement de balise vaut dès la mise à jour pour tous les contenus déjà masqués. Le cache de pages est vidé à la mise à jour, comme à chaque mise à jour.
+- Si un motif utilise la date de publication, les titres ou descriptions concernés changent de forme (pas de contenu) : Google les relira à son prochain passage.
+- Vérifié sur un site de test : `<meta name='robots' content='noindex, follow' />` sur un contenu masqué, et les deux écritures des variables donnent le même texte.
+
 ## [7.33.0] - 2026-12-01
 
 Point F12 de l'audit du 1er décembre : les clés d'API étaient enregistrées en clair dans la base de données.
