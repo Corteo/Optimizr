@@ -160,16 +160,40 @@ function haptic_sec_limit_login_callback()
     <?php
 }
 
-function haptic_sec_proxies_callback()
+/**
+ * La requête en cours passe-t-elle par un proxy qui n'est pas déclaré dans « Proxys de confiance » ?
+ * Dans ce cas tous les visiteurs ont, pour Optimizr, l'adresse du proxy : un verrouillage après des connexions
+ * ratées bloquerait tout le monde. Sert à l'avertissement du réglage et au bilan de l'onglet Sécurité.
+ *
+ * @return string Adresse du proxy vue par le serveur, '' si rien à signaler.
+ */
+function haptic_sec_undeclared_proxy()
 {
     $remote = filter_var(sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'] ?? '')), FILTER_VALIDATE_IP) ?: '';
-    $client = haptic_sec_client_ip();
+    if ($remote === '' || haptic_sec_ip_in_ranges($remote, haptic_sec_trusted_proxies())) {
+        return '';
+    }
     // En-têtes qui contiennent déjà l'adresse vue par le serveur : il les a lui-même traités (mod_remoteip, real_ip de nginx), rien à déclarer
     $forwarded = array_filter(array_map('trim', array_merge(
         [sanitize_text_field(wp_unslash($_SERVER['HTTP_CF_CONNECTING_IP'] ?? ''))],
         explode(',', sanitize_text_field(wp_unslash($_SERVER['HTTP_X_FORWARDED_FOR'] ?? '')))
     )));
-    $proxied = $forwarded && !in_array($remote, $forwarded, true);
+    return $forwarded && !in_array($remote, $forwarded, true) ? $remote : '';
+}
+
+// Bilan de l'onglet Sécurité : proxy détecté mais pas déclaré, alors que les tentatives de connexion sont limitées
+add_filter('haptic_sec_environment_checks', function ($checks) {
+    if (haptic_sec_option('limit_login') && haptic_sec_undeclared_proxy() !== '') {
+        $checks[] = ['status' => 'warn', 'label' => __('Proxy detected but not declared: a lockout would block every visitor (Trusted proxies setting)', 'optimizr')];
+    }
+    return $checks;
+}, 20);
+
+function haptic_sec_proxies_callback()
+{
+    $remote = filter_var(sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'] ?? '')), FILTER_VALIDATE_IP) ?: '';
+    $client = haptic_sec_client_ip();
+    $proxied = haptic_sec_undeclared_proxy() !== '';
     ?>
     <div class="optimizr-check-row">
         <?php echo wp_kses(haptic_switch_input('haptic_sec_proxy_cloudflare', haptic_sec_option('proxy_cloudflare'), __('Site behind Cloudflare', 'optimizr')), haptic_kses_ui()); ?>

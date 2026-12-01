@@ -105,6 +105,35 @@ function haptic_is_importable_value($value, $depth = 0)
     return false;
 }
 
+/**
+ * Nettoyage général d'un réglage importé qui n'a pas (encore) sa propre fonction de nettoyage : caractères nuls et
+ * texte mal encodé retirés, et, pour un compte qui n'a pas le droit d'écrire du HTML libre (administrateur d'un site
+ * d'un réseau multisite, ou site avec DISALLOW_UNFILTERED_HTML), balises limitées à celles d'un article : sans cela,
+ * un fichier d'import préparé lui permettrait de placer un script dans un réglage. Un texte sans « < » ne contient
+ * aucune balise et n'est pas touché (adresses avec « & », expressions, robots.txt).
+ *
+ * @param mixed $value Valeur importée (déjà vérifiée par haptic_is_importable_value()).
+ * @return mixed
+ */
+function haptic_import_neutralize($value)
+{
+    if (is_array($value)) {
+        $clean = [];
+        foreach ($value as $key => $item) {
+            $clean[is_string($key) ? str_replace("\0", '', wp_check_invalid_utf8($key)) : $key] = haptic_import_neutralize($item);
+        }
+        return $clean;
+    }
+    if (!is_string($value)) {
+        return $value;
+    }
+    $value = str_replace("\0", '', wp_check_invalid_utf8($value));
+    if (strpos($value, '<') !== false && !current_user_can('unfiltered_html')) {
+        $value = wp_kses_post($value);
+    }
+    return $value;
+}
+
 /** Remplace l'adresse du site d'origine par celle du site courant dans les textes (robots.txt…). */
 function haptic_replace_site_url($value, $from, $to)
 {
@@ -182,9 +211,11 @@ function haptic_import_settings(array $data, $adapt_urls = true)
         }
 
         // Les fonctions de nettoyage des réglages enregistrés (register_setting) s'appliquent ici ;
-        // celles d'un module désactivé ne sont pas chargées : le réglage sera nettoyé à son activation
+        // celles d'un module désactivé ne sont pas chargées : le réglage sera nettoyé à son activation.
+        // En attendant, il passe par un nettoyage général (haptic_import_neutralize()).
         if (!has_filter("sanitize_option_{$name}")) {
             $unsanitized[] = $name;
+            $value = haptic_import_neutralize($value);
         }
         update_option($name, $value);
         $result['imported'][] = $name;

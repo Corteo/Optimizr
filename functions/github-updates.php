@@ -79,9 +79,12 @@ function haptic_github_latest_release($force = false)
     $code = wp_remote_retrieve_response_code($response);
     if (!is_wp_error($response) && $code === 200) {
         $release = haptic_github_parse_release(json_decode(wp_remote_retrieve_body($response), true));
-    } elseif ($code !== 404) {
-        // API injoignable ou limitée (60 requêtes par heure et par adresse IP, vite atteintes sur un hébergement
-        // mutualisé où des milliers de sites partagent la même adresse) : lecture de la page publique des releases
+    } elseif ($code !== 404 && (!is_wp_error($response) || wp_doing_cron())) {
+        // API limitée (60 requêtes par heure et par adresse IP, vite atteintes sur un hébergement mutualisé où des
+        // milliers de sites partagent la même adresse) : lecture de la page publique des releases.
+        // API injoignable (délai dépassé, pas de réseau) : le secours a toutes les chances d'attendre lui aussi,
+        // deux fois. Sur un écran de l'administration, on s'arrête là (5 secondes au pire au lieu de 15) ; la
+        // tâche planifiée, que personne n'attend, essaie quand même.
         $release = haptic_github_latest_release_fallback();
     }
 

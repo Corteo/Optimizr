@@ -4,6 +4,22 @@ Toutes les évolutions notables d'Optimizr sont consignées ici.
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et la numérotation suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
+## [7.32.4] - 2026-12-01
+
+Trois points « faibles » de l'audit du 1er décembre (F5, F6 et F16).
+
+### Ajouté
+- **F5, bilan de l'onglet Sécurité : « Proxy détecté mais non déclaré »** (`functions/security-admin.php`, `haptic_sec_undeclared_proxy()`). Derrière Cloudflare, un CDN ou un répartiteur de charge qui n'est pas déclaré dans « Proxys de confiance », tous les visiteurs ont la même adresse pour Optimizr : celle du proxy. Si les tentatives de connexion sont limitées, quelques mots de passe faux suffisent alors à bloquer tout le monde. L'avertissement existait déjà sous le réglage, mais il fallait aller le lire. Il apparaît maintenant aussi en tête du bilan, seulement quand les deux conditions sont réunies (proxy détecté, tentatives limitées).
+
+### Corrigé
+- **F6, import des réglages : nettoyage général des réglages qui n'ont pas encore le leur** (`functions/tools.php`, `haptic_import_neutralize()`). Chaque réglage a sa fonction de nettoyage, fournie par son module. Quand le module est désactivé au moment de l'import, cette fonction n'est pas chargée, et le réglage était enregistré tel quel en attendant l'activation du module. Il passe maintenant par un nettoyage général : caractères nuls et texte mal encodé retirés, et, pour un compte qui n'a pas le droit d'écrire du HTML libre (administrateur d'un site d'un réseau multisite), balises limitées à celles d'un article. Un fichier d'import préparé ne permet donc plus à ce compte de placer un script dans un réglage. Rien ne change pour l'administrateur d'un site simple, qui a déjà ce droit dans WordPress, ni pour le nettoyage propre au réglage, toujours appliqué à l'activation du module.
+- **F16, version distribuée hors WordPress.org : 5 secondes d'attente au pire quand GitHub ne répond pas** (`functions/github-updates.php`). Les écrans Extensions et Mises à jour interrogent GitHub pour connaître la dernière version. Si GitHub ne répondait pas, le plugin essayait ensuite sa solution de secours, soit deux autres requêtes : jusqu'à 15 secondes d'attente avant l'affichage. Quand la première requête n'aboutit pas (délai dépassé, pas de réseau), le secours n'est plus essayé sur un écran ; la tâche planifiée, que personne n'attend, l'essaie toujours. Le secours reste utilisé quand GitHub répond mais refuse (limite de 60 requêtes par heure), car il répond alors vite.
+
+### À savoir
+- `tests/github-updates.php` passe à 58 vérifications avec ces deux cas.
+- F5 et F6 vérifiés sur un site de test : l'avertissement du bilan apparaît avec un en-tête `X-Forwarded-For` et disparaît une fois le proxy déclaré ; un réglage importé contenant `<script>` est nettoyé pour un compte sans droit au HTML libre et gardé tel quel pour un administrateur.
+- F16 ne concerne pas la version installée depuis WordPress.org, qui ne contient pas ce code.
+
 ## [7.32.3] - 2026-12-01
 
 Quatre points « faibles » de l'audit du 1er décembre (F1 à F4) : des détails de vie privée et de cache, sans gravité, mais simples à corriger.
