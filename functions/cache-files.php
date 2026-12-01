@@ -360,6 +360,54 @@ function haptic_cache_delete_dropin()
     }
 }
 
+/**
+ * En-têtes HTTP à renvoyer avec chaque page servie depuis le cache.
+ *
+ * Une page en cache part avant le chargement de WordPress (functions/cache-serve.php) : les en-têtes qu'une extension
+ * envoie en PHP n'y sont plus. Elle les déclare donc ici, et ils sont écrits dans les réglages du cache :
+ * - filtre haptic_cache_headers : en-têtes envoyés avec toute page en cache ;
+ * - filtre haptic_cache_https_headers : en-têtes envoyés seulement en HTTPS (Strict-Transport-Security).
+ * Optimizr Pro s'en sert pour les en-têtes de sécurité de son onglet Sécurité.
+ *
+ * @return array ['always' => [nom => valeur], 'https' => [nom => valeur]]
+ */
+function haptic_cache_response_headers()
+{
+    return [
+        'always' => haptic_cache_clean_headers(apply_filters('haptic_cache_headers', [])),
+        'https'  => haptic_cache_clean_headers(apply_filters('haptic_cache_https_headers', [])),
+    ];
+}
+
+/**
+ * Ne garde que des en-têtes bien formés : un nom fait de lettres, chiffres et tirets, une valeur d'une ligne de
+ * 1 000 caractères au plus. Les en-têtes que le cache ou PHP règlent eux-mêmes sont écartés.
+ */
+function haptic_cache_clean_headers($headers)
+{
+    $reserved = ['content-type', 'content-length', 'content-encoding', 'transfer-encoding', 'connection', 'last-modified', 'vary',
+        'set-cookie', 'location', 'x-optimizr-cache'];
+    $clean = [];
+    foreach ((array) $headers as $name => $value) {
+        if (!is_string($name) || !is_scalar($value) || !preg_match('/^[A-Za-z][A-Za-z0-9\-]{0,63}$/', $name) || in_array(strtolower($name), $reserved, true)) {
+            continue;
+        }
+        $value = trim((string) $value);
+        if ($value === '' || strlen($value) > 1000 || preg_match('/[\x00-\x1F\x7F]/', $value)) {
+            continue;
+        }
+        $clean[$name] = $value;
+    }
+    return $clean;
+}
+
+/** Empreinte des en-têtes déclarés : gardée dans haptic_cache_state, elle fait réécrire les réglages quand ils changent. */
+function haptic_cache_headers_hash()
+{
+    $headers = haptic_cache_response_headers();
+    return $headers['always'] || $headers['https'] ? md5((string) wp_json_encode($headers)) : '';
+}
+
 /** Écrit les réglages lus par advanced-cache.php (avant WordPress, d'où un fichier PHP). */
 function haptic_cache_write_config()
 {
@@ -380,6 +428,10 @@ function haptic_cache_write_config()
         'cookies'      => array_values(haptic_cache_bypass_cookies()),
         'ignore_query' => array_values(apply_filters('haptic_cache_ignored_query_args', ['gclid', 'fbclid', 'msclkid', 'dclid', 'gbraid', 'wbraid', '_ga', '_gl', 'mc_cid', 'mc_eid', 'ref'])),
     ];
+    // En-têtes déclarés par les extensions (en-têtes de sécurité d'Optimizr Pro), renvoyés avec chaque page en cache
+    $headers = haptic_cache_response_headers();
+    $config['headers'] = $headers['always'];
+    $config['headers_https'] = $headers['https'];
 
     if (!wp_mkdir_p(dirname($file))) {
         return false;
@@ -423,7 +475,7 @@ function haptic_cache_delete_dir($dir)
 function haptic_cache_sync()
 {
     $state = ['page' => false, 'browser' => false, 'error' => '', 'browser_error' => '', 'version' => HAPTIC_OPTIMIZR_VERSION, 'path' => HAPTIC_OPTIMIZR_PATH,
-        'apache' => haptic_cache_server_reads_htaccess()];
+        'apache' => haptic_cache_server_reads_htaccess(), 'headers' => haptic_cache_headers_hash()];
 
     // Adresse du site changée depuis la dernière synchronisation (multisite) : les réglages et les pages
     // écrits sous l'ancienne adresse sont retirés

@@ -262,6 +262,17 @@ if (!function_exists('haptic_cache_config')) {
         if (!empty($config['mobile'])) {
             header('Vary: User-Agent');
         }
+        // En-têtes déclarés par les extensions quand les réglages ont été écrits (functions/cache-files.php,
+        // haptic_cache_response_headers()) : sans cela, les en-têtes de sécurité envoyés en PHP manqueraient ici
+        $extra = isset($config['headers']) && is_array($config['headers']) ? $config['headers'] : [];
+        if (!empty($config['headers_https']) && is_array($config['headers_https']) && haptic_cache_is_https()) {
+            $extra += $config['headers_https'];
+        }
+        foreach ($extra as $name => $value) {
+            if (is_string($name) && is_string($value) && preg_match('/^[A-Za-z][A-Za-z0-9\-]{0,63}$/', $name) && !preg_match('/[\x00-\x1F\x7F]/', $value)) {
+                header($name . ': ' . $value);
+            }
+        }
 
         $since = strtotime(haptic_cache_server_var('HTTP_IF_MODIFIED_SINCE'));
         if ($since && $since >= $mtime) {
