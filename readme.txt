@@ -105,8 +105,6 @@ When you turn it on, Optimizr writes wp-content/advanced-cache.php, adds define(
 = 7.36.0 =
 * Cookies: new "Google consent mode" setting (Cookies tab). Basic, the default for new sites: nothing is requested from Google until the visitor accepts. Advanced: the Google script is loaded on every visit and sends signals without cookies until the visitor accepts. Sites that already show the banner keep the advanced mode they had; the texts of the plugin now describe it accurately.
 * Cookies: YouTube, Dailymotion, X (Twitter), Facebook and Google Maps are now only offered on the pages that embed them. Before, "Accept all" loaded the Facebook, X and YouTube scripts on every page.
-
-= 7.35.1 =
 * Fixed, conversion tracking: conversions seen while the page loads (WooCommerce order, checkout started, add to cart from a classic form, thank-you page, sign-up box ticked at checkout) now reach Google Analytics 4. They were sent before the Google script was loaded, so they were lost. With Optimizr Pro, they now also reach Google Ads and Meta. In the Tracking tab, these conversions are no longer counted as "without consent" for visitors who accepted cookies.
 
 = 7.35.0 =

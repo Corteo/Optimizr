@@ -18,23 +18,19 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et la nu
 - **Les sites dont le bandeau est déjà affiché gardent le mode avancé** : rien ne change pour eux à la mise à jour, mais le réglage est là pour passer en basique. Un site qui active le bandeau après cette version part en mode basique.
 - **YouTube, Dailymotion, X (Twitter), Facebook et Google Maps sans clé ne sont proposés que sur les pages qui en contiennent** (`haptic_tarteaucitron_embeds()`). Ces services étaient déclarés sur toutes les pages : un visiteur qui cliquait « Tout accepter » chargeait les scripts de Facebook (`connect.facebook.net/…/sdk.js`), de X (`platform.twitter.com/widgets.js`) et de YouTube (`youtube.com/player_api`) sur chaque page, même sans vidéo ni bouton. Le panneau de préférences du bandeau ne liste plus que les services réellement présents.
 
-### À savoir
-- **Mode basique et mesure** : sans accord, Google ne reçoit plus rien, donc ne modélise plus les conversions des visiteurs qui refusent. L'onglet Suivi continue de les compter, sans cookie.
-- **Thème qui pilote des lecteurs YouTube par l'API** (`YT.Player`) : le service `youtubeapi` de Tarteaucitron n'a pas de balise à reconnaître et n'est plus déclaré. Pour le garder : `add_filter('haptic_tarteaucitron_embeds', function ($embeds) { $embeds['youtubeapi'] = true; return $embeds; });`
-- Un contenu intégré ajouté à la page après son chargement (par un script) n'est pas vu : le même filtre, avec `true`, déclare son service sur toutes les pages.
-- Google Tag Manager n'est pas concerné par le mode : il n'est chargé qu'après l'accord, comme avant.
-- Vérifié dans Chromium (Playwright) avec un bouchon à la place des serveurs tiers : en mode basique, aucun appel à Google sans choix ni après un refus, et les conversions en attente partent si le visiteur accepte ensuite sur la même page ; en mode avancé, comportement d'avant ; une page sans vidéo ne déclare plus YouTube, une page avec `.youtube_player` le déclare. Pas encore vérifié sur un vrai site.
-
-## [7.35.1] - 2026-12-06
-
 ### Corrigé
 - **Les conversions vues à l'ouverture d'une page n'arrivaient pas dans Google Analytics 4** (`js/optimizr-conversions.js`). Une commande WooCommerce, un début de commande, un ajout au panier par formulaire classique, une page de remerciement et une inscription annoncée par le serveur (case cochée à la commande, sous un commentaire, à la création d'un compte) sont envoyés dès que le script d'Optimizr s'exécute. Or `gtag()` n'existe qu'une fois le script de Google chargé par Tarteaucitron, après le chargement de la page : la conversion ne partait nulle part, et une commande, marquée comme envoyée, n'était jamais renvoyée. Ces conversions attendent maintenant `gtag()`, deux minutes au plus ; passé ce délai (visiteur qui refuse, bloqueur de publicité), elles sont abandonnées. Les conversions faites après le chargement (clic sur un numéro, formulaire envoyé) arrivaient déjà.
 - **Ces mêmes conversions n'atteignaient pas les scripts qui écoutent `optimizr:conversion`** (Optimizr Pro : Google Ads et Meta). L'évènement était émis pendant la lecture de la page, avant que les scripts placés après celui d'Optimizr n'écoutent. Il est maintenant émis une fois la page lue.
 - **Onglet Suivi : ces conversions étaient toujours comptées « sans accord »**, même pour un visiteur qui avait accepté les cookies, parce que le bandeau n'avait pas encore lu son choix. Le signal du compteur attend que Tarteaucitron ait traité ses services (8 secondes au plus), et part de toute façon si le visiteur quitte la page avant. La carte « conversions que Google ne voit pas » était donc surestimée pour les commandes et les pages de remerciement ; les comptes déjà enregistrés ne sont pas corrigés.
 
 ### À savoir
+- **Mode basique et mesure** : sans accord, Google ne reçoit plus rien, donc ne modélise plus les conversions des visiteurs qui refusent. L'onglet Suivi continue de les compter, sans cookie.
+- **Thème qui pilote des lecteurs YouTube par l'API** (`YT.Player`) : le service `youtubeapi` de Tarteaucitron n'a pas de balise à reconnaître et n'est plus déclaré. Pour le garder : `add_filter('haptic_tarteaucitron_embeds', function ($embeds) { $embeds['youtubeapi'] = true; return $embeds; });`
+- Un contenu intégré ajouté à la page après son chargement (par un script) n'est pas vu : le même filtre, avec `true`, déclare son service sur toutes les pages.
+- Google Tag Manager n'est pas concerné par le mode : il n'est chargé qu'après l'accord, comme avant.
+- Vérifié dans Chromium (Playwright) avec un bouchon à la place des serveurs tiers : en mode basique, aucun appel à Google sans choix ni après un refus, et les conversions en attente partent si le visiteur accepte ensuite sur la même page ; en mode avancé, comportement d'avant ; une page sans vidéo ne déclare plus YouTube, une page avec `.youtube_player` le déclare. Pas encore vérifié sur un vrai site.
 - Google Tag Manager : la conversion est déposée dans le `dataLayer` même s'il n'existe pas encore, Tag Manager lisant toute sa file à son chargement.
-- Vérifié dans Chromium (Playwright) avec les fichiers du plugin et un bouchon à la place des serveurs de Google et de Meta, pour un visiteur qui accepte, qui refuse et qui n'a pas encore répondu. Pas encore vérifié sur un vrai site avec un compte Google Analytics.
+- Conversions : vérifié dans Chromium (Playwright) avec les fichiers du plugin et un bouchon à la place des serveurs de Google et de Meta, pour un visiteur qui accepte, qui refuse et qui n'a pas encore répondu. Pas encore vérifié sur un vrai site avec un compte Google Analytics.
 - Optimizr Pro 1.34.5 applique la même attente à Google Ads et à Meta.
 
 ## [7.35.0] - 2026-12-06
