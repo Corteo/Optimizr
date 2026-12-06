@@ -4647,3 +4647,19 @@ msgstr "Commentaire"
 #: functions/conversions-optin.php
 msgid "Account creation"
 msgstr "Création de compte"
+
+#: functions/campaigns.php
+msgid "Your newsletter checkboxes"
+msgstr "Vos cases d'inscription à la lettre"
+
+#: functions/campaigns.php
+msgid "optional, one per line"
+msgstr "facultatif, une par ligne"
+
+#: functions/campaigns.php
+msgid "I want to receive the Club letter"
+msgstr "Je veux recevoir la lettre du Club"
+
+#: functions/campaigns.php
+msgid "Text written next to the box, or a part of it, or the name of the field. Only needed if a ticked box is not recognized. You can also give the box, or its block, the CSS class optimizr-newsletter. Used by “Newsletter sign-up”."
+msgstr "Texte écrit à côté de la case, ou une partie de ce texte, ou nom du champ. Utile seulement si une case cochée n'est pas reconnue. Vous pouvez aussi donner à la case, ou à son bloc, la classe CSS optimizr-newsletter. Sert à « Inscription à la lettre d'information »."

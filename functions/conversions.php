@@ -94,6 +94,7 @@ function haptic_conversions_front_config()
     if (in_array('newsletter', $actions, true)) {
         // Case « Je souhaite recevoir la newsletter » d'un formulaire (functions/conversions-optin.php)
         $config['optin'] = haptic_newsletter_optin_patterns();
+        $config['optin']['custom'] = haptic_newsletter_optin_custom();
         // Inscription faite par un commentaire ou une création de compte, annoncée par l'adresse
         $signup = haptic_newsletter_optin_pending();
         if ($signup) {

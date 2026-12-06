@@ -22,7 +22,9 @@ if (!defined('ABSPATH')) {
  * Une case est reconnue par son nom (newsletter, subscribe, optin, nom propre à l'extension…) ou, dans le
  * navigateur, par son libellé (« newsletter », « lettre d'information », « m'inscrire à la liste »…). Les cases qui
  * ne sont pas une inscription sont écartées : suivi des réponses aux commentaires, désinscription, cookies, SMS.
- * Filtre haptic_newsletter_optin_patterns pour ajouter un nom ou un libellé.
+ * Une case au texte inhabituel se désigne dans l'assistant (Conversions › Vos cases d'inscription : texte ou nom du
+ * champ), ou par la classe CSS optimizr-newsletter sur la case ou son bloc. Pour un développeur : filtre
+ * haptic_newsletter_optin_patterns.
  */
 
 /**
@@ -59,6 +61,28 @@ function haptic_newsletter_optin_patterns()
             'Jetpack'          => 'subscribe_blog',
         ],
     ]);
+}
+
+/**
+ * Cases propres au site, saisies dans l'assistant (Conversions › Vos cases d'inscription) : texte écrit à côté de la
+ * case (ou une partie), ou nom du champ. Elles passent avant les exclusions : c'est le propriétaire qui les désigne.
+ */
+function haptic_newsletter_optin_custom()
+{
+    return function_exists('haptic_conversions_settings') ? array_values(array_filter(array_map('strval', (array) (haptic_conversions_settings()['optin'] ?? [])))) : [];
+}
+
+/** Nom de champ désigné par une case propre au site ? (nom exact, ou partie d'un nom sans espace) */
+function haptic_newsletter_optin_custom_name($name)
+{
+    $name = strtolower((string) $name);
+    foreach (haptic_newsletter_optin_custom() as $entry) {
+        $entry = strtolower(trim($entry));
+        if ($entry !== '' && ($name === $entry || (strpos($entry, ' ') === false && strpos($name, $entry) !== false))) {
+            return true;
+        }
+    }
+    return false;
 }
 
 /** Expression PCRE d'un motif de haptic_newsletter_optin_patterns(). */
@@ -114,9 +138,11 @@ function haptic_newsletter_optin_detect($data, $fallback)
 {
     $patterns = haptic_newsletter_optin_patterns();
     foreach (haptic_newsletter_optin_flatten($data) as $name => $value) {
-        if (!haptic_newsletter_optin_checked($value)
-            || !haptic_newsletter_optin_match($patterns['names'], $name)
-            || haptic_newsletter_optin_match($patterns['exclude_names'], $name)) {
+        if (!haptic_newsletter_optin_checked($value)) {
+            continue;
+        }
+        if (!haptic_newsletter_optin_custom_name($name)
+            && (!haptic_newsletter_optin_match($patterns['names'], $name) || haptic_newsletter_optin_match($patterns['exclude_names'], $name))) {
             continue;
         }
         $tool = haptic_newsletter_optin_tool($name);

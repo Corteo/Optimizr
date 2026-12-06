@@ -103,7 +103,7 @@ When you turn it on, Optimizr writes wp-content/advanced-cache.php, adds define(
 == Changelog ==
 
 = 7.35.0 =
-* Conversion tracking: a newsletter sign-up is now also counted when the visitor ticks a sign-up box ("I want to receive the newsletter") in a contact form (Contact Form 7, WPForms, Gravity Forms, Fluent Forms, Elementor Pro, Ninja Forms, Formidable), at WooCommerce checkout, under a comment or when creating a WooCommerce account. Works with most emailing plugins (Mailchimp for WordPress, MailPoet, Brevo, Mailjet, Kit, ActiveCampaign, Klaviyo, Omnisend, MailerLite, Newsletter...). Never counted when the box is left unticked.
+* Conversion tracking: a newsletter sign-up is now also counted when the visitor ticks a sign-up box ("I want to receive the newsletter") in a contact form (Contact Form 7, WPForms, Gravity Forms, Fluent Forms, Elementor Pro, Ninja Forms, Formidable), at WooCommerce checkout, under a comment or when creating a WooCommerce account. Works with most emailing plugins (Mailchimp for WordPress, MailPoet, Brevo, Mailjet, Kit, ActiveCampaign, Klaviyo, Omnisend, MailerLite, Newsletter...). Never counted when the box is left unticked. A box with unusual wording can be named in the campaign tracking wizard (its text or field name), or given the CSS class optimizr-newsletter.
 
 = 7.34.1 =
 * Fixed, version distributed outside WordPress.org: the Optimizr logo is now shown next to a proposed update (Dashboard > Updates). Nothing changes for the version installed from WordPress.org.

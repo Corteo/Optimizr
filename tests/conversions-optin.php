@@ -7,6 +7,7 @@
  * - une case cochée des principaux outils d'emailing est reconnue, avec le bon outil (Mailchimp for WordPress,
  *   MailPoet, Brevo, Mailjet, Kit, ActiveCampaign, Klaviyo, Omnisend, MailerLite, Newsletter, Jetpack…) ;
  * - une case décochée (absente, « 0 », false) ne compte jamais, ni un champ caché « _present » ;
+ * - une case désignée dans l'assistant (nom de champ) est reconnue, seulement cochée ;
  * - les libellés courants, en français et en anglais, sont reconnus ;
  * - les cases qui ne sont pas une inscription sont écartées (suivi des commentaires, cookies, SMS, désinscription) ;
  * - la commande WooCommerce (classique ou en blocs) note l'outil sur la commande, seulement si le suivi est actif ;
@@ -24,6 +25,7 @@ define('MINUTE_IN_SECONDS', 60);
 $GLOBALS['test_hooks'] = [];
 $GLOBALS['test_transients'] = [];
 $GLOBALS['test_tracked'] = true;
+$GLOBALS['test_custom'] = [];
 
 function add_action($hook, $callback, $priority = 10, $args = 1)
 {
@@ -53,6 +55,12 @@ function get_option($name, $default = false)
 function haptic_conversions_enabled_actions()
 {
     return $GLOBALS['test_tracked'] ? ['form', 'newsletter'] : ['form'];
+}
+
+// Cases propres au site, saisies dans l'assistant
+function haptic_conversions_settings()
+{
+    return ['optin' => $GLOBALS['test_custom']];
 }
 
 function wp_unslash($value)
@@ -209,6 +217,17 @@ foreach ([
 ] as $label) {
     check('Libellé écarté : ' . $label, false, $is_optin_label($label));
 }
+
+// Cases propres au site (assistant) : nom de champ exact ou partie d'un nom, toujours cochées seulement
+check('Champ inconnu sans réglage : rien', '', haptic_newsletter_optin_detect(['club_gazette' => '1'], 'WooCommerce'));
+$GLOBALS['test_custom'] = ['club_gazette', 'Je veux la Gazette du Club'];
+check('Champ désigné dans l\'assistant', 'WooCommerce', haptic_newsletter_optin_detect(['club_gazette' => '1'], 'WooCommerce'));
+check('Partie d\'un nom désignée', 'WooCommerce', haptic_newsletter_optin_detect(['billing_club_gazette_ok' => 'on'], 'WooCommerce'));
+check('Champ désigné mais décoché', '', haptic_newsletter_optin_detect(['club_gazette' => '0'], 'WooCommerce'));
+check('Texte de case (avec espaces) : pas comparé aux noms', '', haptic_newsletter_optin_detect(['je_veux' => '1'], 'WooCommerce'));
+$GLOBALS['test_custom'] = ['sms_offres'];
+check('Champ désigné passe avant les exclusions', 'WooCommerce', haptic_newsletter_optin_detect(['sms_offres' => '1'], 'WooCommerce'));
+$GLOBALS['test_custom'] = [];
 
 // Commande classique : outil noté sur la commande
 $order = new Test_Order();

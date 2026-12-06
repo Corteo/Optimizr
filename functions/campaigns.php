@@ -141,7 +141,26 @@ function haptic_conversions_settings()
         'actions' => $actions,
         'booking' => is_array($saved) && isset($saved['booking']) ? (array) $saved['booking'] : ['doctolib.fr', 'calendly.com', 'planity.com'],
         'thankyou' => is_array($saved) && isset($saved['thankyou']) ? (array) $saved['thankyou'] : [],
+        // Cases d'inscription propres au site : texte affiché à côté de la case, ou nom du champ (7.35.0)
+        'optin'    => is_array($saved) && isset($saved['optin']) ? (array) $saved['optin'] : [],
     ];
+}
+
+/** Textes ou noms de champ des cases d'inscription propres au site (un par ligne, 20 au plus). */
+function haptic_conversions_sanitize_optin($text)
+{
+    $entries = [];
+    foreach (preg_split('/[\r\n]+/', (string) $text) as $line) {
+        $line = trim(sanitize_text_field($line));
+        if (function_exists('mb_substr')) {
+            $line = mb_substr($line, 0, 100);
+        }
+        // Moins de 3 caractères : reconnaîtrait presque n'importe quelle case
+        if ((function_exists('mb_strlen') ? mb_strlen($line) : strlen($line)) >= 3 && !in_array($line, $entries, true)) {
+            $entries[] = $line;
+        }
+    }
+    return array_slice($entries, 0, 20);
 }
 
 /** Domaines de prise de rendez-vous saisis (un par ligne, adresse complète acceptée). */
@@ -250,7 +269,8 @@ function haptic_campaigns_save()
     if (!empty($actions['thankyou']) && !$thankyou) {
         $notices[] = __('Thank-you page: no address entered, this conversion is not tracked.', 'optimizr');
     }
-    update_option('haptic_conversions', ['actions' => $actions, 'booking' => $booking, 'thankyou' => $thankyou]);
+    $optin = haptic_conversions_sanitize_optin($post['haptic_conversions_optin'] ?? '');
+    update_option('haptic_conversions', ['actions' => $actions, 'booking' => $booking, 'thankyou' => $thankyou, 'optin' => $optin]);
 
     // Étapes d'une extension (Optimizr Pro) : leurs réglages, et les messages à afficher sur l'écran final
     $notices = (array) apply_filters('haptic_campaigns_save', $notices, $post, $goals);
@@ -474,6 +494,11 @@ function haptic_campaigns_step_conversions()
             <span class="ob-field__label"><?php esc_html_e('Thank-you pages', 'optimizr'); ?> <span class="ob-field__opt"><?php esc_html_e('one per line', 'optimizr'); ?></span></span>
             <textarea name="haptic_conversions_thankyou" rows="2" spellcheck="false" placeholder="/merci" data-summary-value="<?php esc_attr_e('Thank-you pages', 'optimizr'); ?>"><?php echo esc_textarea(implode("\n", $settings['thankyou'])); ?></textarea>
             <?php haptic_campaigns_help(__('Address or path of the page shown after the request. Used by “Thank-you page viewed”.', 'optimizr')); ?>
+        </label>
+        <label class="ob-field ob-field--wide">
+            <span class="ob-field__label"><?php esc_html_e('Your newsletter checkboxes', 'optimizr'); ?> <span class="ob-field__opt"><?php esc_html_e('optional, one per line', 'optimizr'); ?></span></span>
+            <textarea name="haptic_conversions_optin" rows="2" spellcheck="false" placeholder="<?php esc_attr_e('I want to receive the Club letter', 'optimizr'); ?>" data-summary-value="<?php esc_attr_e('Your newsletter checkboxes', 'optimizr'); ?>"><?php echo esc_textarea(implode("\n", $settings['optin'])); ?></textarea>
+            <?php haptic_campaigns_help(__('Text written next to the box, or a part of it, or the name of the field. Only needed if a ticked box is not recognized. You can also give the box, or its block, the CSS class optimizr-newsletter. Used by “Newsletter sign-up”.', 'optimizr')); ?>
         </label>
     </div>
     <p class="ob-note"><?php echo wp_kses(haptic_icon('info', 16), haptic_kses_ui()); ?><?php esc_html_e('Events sent to Google Analytics: generate_lead (form, thank-you page), sign_up (newsletter), click_phone, click_email, click_whatsapp, click_booking, click_directions, click_cta, click_download, click_review, click_social, and for WooCommerce add_to_cart, begin_checkout and purchase. Mark the ones that matter as key events in Google Analytics to use them in Google Ads.', 'optimizr'); ?></p>

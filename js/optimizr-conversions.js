@@ -230,6 +230,9 @@
      * Case « Je souhaite recevoir la newsletter » d'un formulaire (functions/conversions-optin.php) : case cochée
      * (ou bouton « Oui » choisi) reconnue par son nom ou son libellé. Renvoie { method } ou null.
      */
+    var test = function (re, text) { return !!(re && text && re.test(text)); };
+    // Espaces et apostrophes typographiques ramenés à leur forme simple (’ saisi ' dans l'assistant, et l'inverse)
+    var clean = function (text) { return String(text || '').replace(/[\u2018\u2019\u02bc`]/g, "'").replace(/\s+/g, ' ').trim(); };
     var optin = null;
     if (enabled.newsletter && config.optin) {
         var regex = function (source) {
@@ -240,11 +243,11 @@
             excludeNames: regex(config.optin.exclude_names),
             labels: regex(config.optin.labels),
             excludeLabels: regex(config.optin.exclude_labels),
-            tools: Object.keys(config.optin.tools || {}).map(function (tool) { return [tool, regex(config.optin.tools[tool])]; })
+            tools: Object.keys(config.optin.tools || {}).map(function (tool) { return [tool, regex(config.optin.tools[tool])]; }),
+            // Cases propres au site, saisies dans l'assistant : texte de la case (ou une partie), ou nom du champ
+            custom: (config.optin.custom || []).map(function (entry) { return clean(entry).toLowerCase(); }).filter(Boolean)
         };
     }
-    var test = function (re, text) { return !!(re && text && re.test(text)); };
-    var clean = function (text) { return String(text || '').replace(/\s+/g, ' ').trim(); };
 
     // Libellé d'une case : balise label, attribut aria-label, ou bloc du champ s'il est court
     function optinLabel(input) {
@@ -261,6 +264,19 @@
         return clean(text);
     }
 
+    // Case désignée par le propriétaire du site : classe CSS optimizr-newsletter (sur la case ou son bloc), texte
+    // saisi dans l'assistant contenu dans le libellé, ou nom du champ
+    function customOptin(input, text) {
+        if (input.closest('.optimizr-newsletter')) return true;
+        text = text.toLowerCase();
+        var name = (input.name || '').toLowerCase();
+        for (var i = 0; i < optin.custom.length; i++) {
+            var entry = optin.custom[i];
+            if (text.indexOf(entry) > -1 || name === entry || (entry.indexOf(' ') === -1 && name.indexOf(entry) > -1)) return true;
+        }
+        return false;
+    }
+
     function optinOf(form) {
         if (!optin || !form || !form.querySelectorAll) return null;
         var inputs = form.querySelectorAll('input[type="checkbox"]:checked, input[type="radio"]:checked');
@@ -271,8 +287,10 @@
             var label = optinLabel(input);
             // Bouton radio : seulement la réponse « Oui » d'une question sur la lettre d'information
             if (input.type === 'radio' && !/^(oui|yes|y|1|true|on|si|sí|ja)$/i.test(value)) continue;
-            if (test(optin.excludeNames, name) || test(optin.excludeLabels, label + ' ' + value)) continue;
-            if (!test(optin.names, input.name || '') && !test(optin.labels, label + ' ' + value)) continue;
+            if (!customOptin(input, label + ' ' + value)) {
+                if (test(optin.excludeNames, name) || test(optin.excludeLabels, label + ' ' + value)) continue;
+                if (!test(optin.names, input.name || '') && !test(optin.labels, label + ' ' + value)) continue;
+            }
             var method = '';
             for (var t = 0; t < optin.tools.length; t++) {
                 if (test(optin.tools[t][1], input.name || '')) { method = optin.tools[t][0]; break; }

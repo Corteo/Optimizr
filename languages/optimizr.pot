@@ -4635,3 +4635,19 @@ msgstr ""
 #: functions/conversions-optin.php
 msgid "Account creation"
 msgstr ""
+
+#: functions/campaigns.php
+msgid "Your newsletter checkboxes"
+msgstr ""
+
+#: functions/campaigns.php
+msgid "optional, one per line"
+msgstr ""
+
+#: functions/campaigns.php
+msgid "I want to receive the Club letter"
+msgstr ""
+
+#: functions/campaigns.php
+msgid "Text written next to the box, or a part of it, or the name of the field. Only needed if a ticked box is not recognized. You can also give the box, or its block, the CSS class optimizr-newsletter. Used by “Newsletter sign-up”."
+msgstr ""
