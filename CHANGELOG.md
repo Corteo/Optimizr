@@ -4,6 +4,18 @@ Toutes les évolutions notables d'Optimizr sont consignées ici.
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et la numérotation suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
+## [7.35.1] - 2026-12-06
+
+### Corrigé
+- **Les conversions vues à l'ouverture d'une page n'arrivaient pas dans Google Analytics 4** (`js/optimizr-conversions.js`). Une commande WooCommerce, un début de commande, un ajout au panier par formulaire classique, une page de remerciement et une inscription annoncée par le serveur (case cochée à la commande, sous un commentaire, à la création d'un compte) sont envoyés dès que le script d'Optimizr s'exécute. Or `gtag()` n'existe qu'une fois le script de Google chargé par Tarteaucitron, après le chargement de la page : la conversion ne partait nulle part, et une commande, marquée comme envoyée, n'était jamais renvoyée. Ces conversions attendent maintenant `gtag()`, deux minutes au plus ; passé ce délai (visiteur qui refuse, bloqueur de publicité), elles sont abandonnées. Les conversions faites après le chargement (clic sur un numéro, formulaire envoyé) arrivaient déjà.
+- **Ces mêmes conversions n'atteignaient pas les scripts qui écoutent `optimizr:conversion`** (Optimizr Pro : Google Ads et Meta). L'évènement était émis pendant la lecture de la page, avant que les scripts placés après celui d'Optimizr n'écoutent. Il est maintenant émis une fois la page lue.
+- **Onglet Suivi : ces conversions étaient toujours comptées « sans accord »**, même pour un visiteur qui avait accepté les cookies, parce que le bandeau n'avait pas encore lu son choix. Le signal du compteur attend que Tarteaucitron ait traité ses services (8 secondes au plus), et part de toute façon si le visiteur quitte la page avant. La carte « conversions que Google ne voit pas » était donc surestimée pour les commandes et les pages de remerciement ; les comptes déjà enregistrés ne sont pas corrigés.
+
+### À savoir
+- Google Tag Manager : la conversion est déposée dans le `dataLayer` même s'il n'existe pas encore, Tag Manager lisant toute sa file à son chargement.
+- Vérifié dans Chromium (Playwright) avec les fichiers du plugin et un bouchon à la place des serveurs de Google et de Meta, pour un visiteur qui accepte, qui refuse et qui n'a pas encore répondu. Pas encore vérifié sur un vrai site avec un compte Google Analytics.
+- Optimizr Pro 1.34.5 applique la même attente à Google Ads et à Meta.
+
 ## [7.35.0] - 2026-12-06
 
 ### Ajouté

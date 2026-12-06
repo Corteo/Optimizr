@@ -81,10 +81,16 @@
         last[action] = now;
 
         params = params || {};
-        if (config.gtag && typeof window.gtag === 'function') {
-            window.gtag('event', event.ga4, params);
+        // Google Analytics / Google Ads : gtag() n'existe qu'une fois le script de Google chargé par Tarteaucitron,
+        // après le chargement de la page. Une conversion vue avant (commande, page de remerciement) l'attend.
+        if (config.gtag) {
+            when(function () { return typeof window.gtag === 'function'; }, function () {
+                window.gtag('event', event.ga4, params);
+            }, TOOL_WAIT);
         }
-        if (config.gtm && window.dataLayer && typeof window.dataLayer.push === 'function') {
+        // Google Tag Manager lit toute sa file à son chargement : la conversion peut y être déposée d'avance
+        if (config.gtm) {
+            window.dataLayer = window.dataLayer || [];
             var data = { event: 'optimizr_conversion', conversion_action: action, conversion_event: event.ga4 };
             Object.keys(params).forEach(function (key) { data[key] = params[key]; });
             window.dataLayer.push(data);
@@ -94,31 +100,90 @@
         if (extra) {
             Object.keys(extra).forEach(function (key) { detail[key] = extra[key]; });
         }
-        var custom;
-        try {
-            custom = new CustomEvent('optimizr:conversion', { detail: detail });
-        } catch (e) {
-            custom = document.createEvent('CustomEvent');
-            custom.initCustomEvent('optimizr:conversion', false, false, detail);
-        }
-        document.dispatchEvent(custom);
+        // Une conversion vue pendant la lecture de la page est annoncée une fois la page lue : les scripts placés
+        // après celui-ci (Optimizr Pro) n'écoutent pas encore
+        onReady(function () {
+            var custom;
+            try {
+                custom = new CustomEvent('optimizr:conversion', { detail: detail });
+            } catch (e) {
+                custom = document.createEvent('CustomEvent');
+                custom.initCustomEvent('optimizr:conversion', false, false, detail);
+            }
+            document.dispatchEvent(custom);
+        });
 
         // Compte anonyme pour l'onglet Suivi : action, chemin de la page, accord du visiteur pour la mesure
         // d'audience, type d'appareil, élément du site qui a servi ; numéro de commande pour un achat (le montant
-        // est relu côté serveur). Ni cookie ni donnée du visiteur.
+        // est relu côté serveur). Ni cookie ni donnée du visiteur. L'accord n'est connu qu'une fois le bandeau
+        // prêt : le signal l'attend, et part de toute façon si le visiteur quitte la page avant.
         if (config.ping && navigator.sendBeacon && window.FormData) {
-            var body = new FormData();
-            body.append('action', 'haptic_conversion_seen');
-            body.append('type', action);
-            // Chemin de la page et sa signature, écrits par le site : le compteur refuse une adresse inventée
-            body.append('page', config.page || window.location.pathname);
-            if (config.sig) body.append('sig', config.sig);
-            body.append('consent', consentState());
-            body.append('device', deviceType());
-            body.append('element', (element || elementOf(action, params)).slice(0, 100));
-            if (action === 'purchase' && config.woo && config.woo.purchase) body.append('order', config.woo.purchase.order || '');
-            navigator.sendBeacon(config.ping, body);
+            var label = (element || elementOf(action, params)).slice(0, 100);
+            when(settled, function () {
+                var body = new FormData();
+                body.append('action', 'haptic_conversion_seen');
+                body.append('type', action);
+                // Chemin de la page et sa signature, écrits par le site : le compteur refuse une adresse inventée
+                body.append('page', config.page || window.location.pathname);
+                if (config.sig) body.append('sig', config.sig);
+                body.append('consent', consentState());
+                body.append('device', deviceType());
+                body.append('element', label);
+                if (action === 'purchase' && config.woo && config.woo.purchase) body.append('order', config.woo.purchase.order || '');
+                navigator.sendBeacon(config.ping, body);
+            }, SETTLE_WAIT, true);
         }
+    }
+
+    /*
+     * Attente d'un outil. Tarteaucitron lance ses services après le chargement de la page, et le script de Google
+     * arrive encore après : une conversion vue dès l'ouverture de la page (commande WooCommerce, page de
+     * remerciement, inscription annoncée par le serveur) partait avant, donc nulle part.
+     * when(test, run, limit, always) : run() dès que test() est vrai, vérifié quatre fois par seconde pendant
+     * limit millisecondes. Passé ce délai, la conversion est abandonnée (l'outil n'est jamais venu : visiteur qui
+     * refuse, bloqueur de publicité), sauf avec always, qui l'envoie quand même, comme à la fermeture de la page.
+     */
+    var TOOL_WAIT = 120000;
+    var SETTLE_WAIT = 8000;
+    var waiting = [];
+    var timer = null;
+
+    function check(leaving) {
+        var now = Date.now();
+        waiting = waiting.filter(function (item) {
+            var ready = false;
+            try { ready = item.test(); } catch (e) { /* outil illisible : on attend */ }
+            if (ready || (item.always && (leaving || now > item.until))) {
+                try { item.run(); } catch (e) { /* une conversion en échec ne bloque pas les autres */ }
+                return false;
+            }
+            return now <= item.until;
+        });
+        if (!waiting.length && timer) {
+            clearInterval(timer);
+            timer = null;
+        }
+    }
+
+    function when(test, run, limit, always) {
+        waiting.push({ test: test, run: run, until: Date.now() + limit, always: !!always });
+        check(false);
+        if (waiting.length && !timer) timer = setInterval(function () { check(false); }, 250);
+    }
+
+    window.addEventListener('pagehide', function () { check(true); });
+
+    // Le bandeau a-t-il lu le choix du visiteur ? Oui quand Tarteaucitron a traité tous les services déclarés.
+    function settled() {
+        var tac = window.tarteaucitron;
+        if (!tac) return document.readyState === 'complete';
+        var jobs = Array.isArray(tac.job) ? tac.job : [];
+        var added = tac.added || {};
+        if (!jobs.length) return false;
+        for (var i = 0; i < jobs.length; i++) {
+            if (added[jobs[i]] !== true) return false;
+        }
+        return true;
     }
 
     // 1 : Google Analytics ou Tag Manager accepté ; 0 : refusé ou pas encore choisi ; 2 : aucun outil de mesure
