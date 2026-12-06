@@ -37,8 +37,8 @@ function haptic_newsletter_optin_patterns()
     return apply_filters('haptic_newsletter_optin_patterns', [
         'names'          => 'newsletter|subscribe|opt[-_ ]?in|accepts?[-_ ]?marketing|marketing[-_ ]?(consent|opt|e?-?mails?)|mailing[-_ ]?list|infolettre|lettre[-_ ]?(d[-_ ]?)?info|abonn|^nl(\\[|$)',
         'exclude_names'  => 'unsubscribe|subscribe[-_ ]?(to[-_ ]?)?comments?|subscribe-reloaded|cookies?-consent|sms|_present$',
-        'labels'         => 'newsletter|news-letter|lettre d.{0,2}info|infolettre|liste de diffusion|mailing|abonne|inscri[a-zé]*.{0,40}(lettre|liste|actualit|offre|nouveaut|promo|bons? plans?)|recevoir.{0,60}(actualit|offres|nouveaut|promo|bons? plans?|lettre|informations commerciales)|tenir inform|subscribe|sign me up|keep me (updated|informed|posted)|marketing|promotional|special offers|suscrib|bolet[ií]n|iscriv|abbonar|abonnieren',
-        'exclude_labels' => '(nouveaux|new|follow-?up|de suivi)\\s+comment|r[ée]ponses? [àa] (mon|ce|mes)|replies|copie|copy of|unsubscribe|d[ée]sabonn|d[ée]sinscri|sms',
+        'labels'         => 'newsletter|news-letter|lettre d.{0,2}info|infolettre|liste de diffusion|mailing|abonne|inscri[a-zé]*.{0,40}(lettre|liste|actualit|offre|nouveaut|promo|bons? plans?)|recevoir.{0,60}(actualit|offres|nouveaut|promo|bons? plans?|lettre|informations commerciales|e-?mails?|courriels?)|communications? (par|by) (e-?mail|courriel)|ten(ir|ez)[- ]moi inform|inform[ée]+s? (de|des|sur)|promotions|bons plans|nouveaux articles|subscribe|sign me up|keep me (updated|informed|posted)|marketing|promotional|special offers|news (and|&) offers|e-?mail me|receive.{0,40}e-?mails?|new posts|suscrib|bolet[ií]n|iscriv|abbonar|abonnieren',
+        'exclude_labels' => '(nouveaux|new|follow-?up|de suivi)\\s+comment|r[ée]ponses? [àa] (mon|ce|mes)|replies|copie|copy of|confirmation|unsubscribe|d[ée]sabonn|d[ée]sinscri|sms',
         'tools'          => [
             'Mailchimp'        => 'mc4wp|mailchimp',
             'MailPoet'         => 'mailpoet',

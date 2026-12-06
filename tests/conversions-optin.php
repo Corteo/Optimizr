@@ -7,6 +7,7 @@
  * - une case cochée des principaux outils d'emailing est reconnue, avec le bon outil (Mailchimp for WordPress,
  *   MailPoet, Brevo, Mailjet, Kit, ActiveCampaign, Klaviyo, Omnisend, MailerLite, Newsletter, Jetpack…) ;
  * - une case décochée (absente, « 0 », false) ne compte jamais, ni un champ caché « _present » ;
+ * - les libellés courants, en français et en anglais, sont reconnus ;
  * - les cases qui ne sont pas une inscription sont écartées (suivi des commentaires, cookies, SMS, désinscription) ;
  * - la commande WooCommerce (classique ou en blocs) note l'outil sur la commande, seulement si le suivi est actif ;
  * - le commentaire et la création de compte ajoutent un jeton à l'adresse, lu une seule fois ;
@@ -184,6 +185,29 @@ $none = [
 ];
 foreach ($none as $label => $data) {
     check($label, '', haptic_newsletter_optin_detect($data, 'WooCommerce'));
+}
+
+// Libellés des cases (lus dans le navigateur, même jeu de motifs), en français et en anglais
+$patterns = haptic_newsletter_optin_patterns();
+$is_optin_label = function ($label) use ($patterns) {
+    return haptic_newsletter_optin_match($patterns['labels'], $label) && !haptic_newsletter_optin_match($patterns['exclude_labels'], $label);
+};
+foreach ([
+    'Je souhaite m’inscrire à la newsletter', 'Je souhaite recevoir la lettre d’information', 'Inscrivez-moi à votre liste de diffusion',
+    'Je veux recevoir vos actualités par e-mail', 'Abonnez-moi', 'Tenez-moi informé', 'J’accepte de recevoir des communications par email',
+    'Oui, je veux être informée des promotions', 'Recevoir nos bons plans', 'Prévenez-moi de tous les nouveaux articles par e-mail',
+    'Sign me up for the newsletter!', 'Subscribe to our mailing list', 'Keep me updated', 'I would like to receive marketing emails',
+    'Email me with news and offers', 'Yes, add me to your mailing list', 'I agree to receive emails from you', 'Notify me of new posts by email',
+] as $label) {
+    check('Libellé reconnu : ' . $label, true, $is_optin_label($label));
+}
+foreach ([
+    'Recevoir une copie de ce message', 'Recevoir une confirmation par e-mail', 'Envoyez-moi une copie par email',
+    'M’avertir des nouveaux commentaires par e-mail', 'Notify me of follow-up comments by email', 'J’accepte la politique de confidentialité',
+    'Enregistrer mon nom, mon e-mail et mon site dans le navigateur pour mon prochain commentaire.',
+    'Save my name, email, and website in this browser for the next time I comment.', 'J’accepte les conditions générales de vente',
+] as $label) {
+    check('Libellé écarté : ' . $label, false, $is_optin_label($label));
 }
 
 // Commande classique : outil noté sur la commande
