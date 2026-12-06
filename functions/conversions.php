@@ -8,7 +8,8 @@ if (!defined('ABSPATH')) {
  * Suivi des conversions (module Cookies & RGPD), réglé par l'assistant campagnes (functions/campaigns.php).
  *
  * js/optimizr-conversions.js repère les actions choisies (formulaire Contact Form 7 envoyé, inscription à la lettre
- * d'information MailPoet, Brevo ou Mailchimp for WordPress, clic sur un numéro de téléphone, une adresse email,
+ * d'information MailPoet, Brevo ou Mailchimp for WordPress, ou par une case cochée dans un formulaire, une commande
+ * ou un commentaire (functions/conversions-optin.php), clic sur un numéro de téléphone, une adresse email,
  * WhatsApp, un service de prise de rendez-vous, téléchargement) et les envoie :
  * - à Google Analytics 4 / Google Ads par gtag(), qui applique le Google Consent Mode v2 (tarteaucitron.js) ;
  * - à Google Tag Manager par le dataLayer (évènement optimizr_conversion) ;
@@ -29,7 +30,7 @@ function haptic_conversion_events()
         'booking'  => ['ga4' => 'click_booking', 'meta' => 'Schedule'],
         // Pas d'évènement standard Meta pour un téléchargement ; file_download est réservé à la mesure améliorée de GA4
         'download' => ['ga4' => 'click_download', 'meta' => ''],
-        // Inscription à la lettre d'information (MailPoet, Brevo, Mailchimp for WordPress)
+        // Inscription à la lettre d'information (MailPoet, Brevo, Mailchimp for WordPress, case cochée dans un formulaire)
         'newsletter' => ['ga4' => 'sign_up', 'meta' => 'CompleteRegistration'],
         // Page de remerciement : un contact, comme le formulaire (conversion_action les distingue dans GTM)
         'thankyou'   => ['ga4' => 'generate_lead', 'meta' => 'Lead'],
@@ -90,6 +91,15 @@ function haptic_conversions_front_config()
         // Mailchimp for WordPress : écouté par son API window.mc4wp, créée d'avance seulement s'il est actif
         'mc4wp'   => in_array('newsletter', $actions, true) && defined('MC4WP_VERSION'),
     ];
+    if (in_array('newsletter', $actions, true)) {
+        // Case « Je souhaite recevoir la newsletter » d'un formulaire (functions/conversions-optin.php)
+        $config['optin'] = haptic_newsletter_optin_patterns();
+        // Inscription faite par un commentaire ou une création de compte, annoncée par l'adresse
+        $signup = haptic_newsletter_optin_pending();
+        if ($signup) {
+            $config['signup'] = $signup;
+        }
+    }
     $woo = haptic_conversions_woo_config($actions);
     if ($woo) {
         $config['woo'] = $woo;
@@ -162,7 +172,9 @@ function haptic_conversions_woo_items($lines)
  * - added : produit ajouté au panier par un formulaire classique (page rechargée), gardé en session jusqu'à la page suivante ;
  *   les ajouts en AJAX (listes de produits, blocs) sont vus dans le navigateur ;
  * - checkout : page de commande, avec le montant du panier ;
- * - purchase : page de confirmation, une seule fois par commande (méta _haptic_conversion_sent).
+ * - purchase : page de confirmation, une seule fois par commande (méta _haptic_conversion_sent) ;
+ * - signup : case d'inscription à la lettre d'information cochée à la commande, sur la page de confirmation, une
+ *   seule fois par commande (méta _haptic_newsletter_sent).
  * Montants hors livraison et hors taxes, comme la valeur des conversions Google Ads et Meta.
  */
 function haptic_conversions_woo_config($actions)
@@ -192,29 +204,45 @@ function haptic_conversions_woo_config($actions)
         ];
     }
 
-    if (in_array('purchase', $actions, true) && function_exists('is_order_received_page') && is_order_received_page()) {
+    $purchase = in_array('purchase', $actions, true);
+    $newsletter = in_array('newsletter', $actions, true);
+    if (($purchase || $newsletter) && function_exists('is_order_received_page') && is_order_received_page()) {
         global $wp;
         $order = wc_get_order(absint($wp->query_vars['order-received'] ?? 0));
         // Clé de la commande vérifiée, comme le fait WooCommerce pour afficher la page
         $key = isset($_GET['key']) ? wc_clean(wp_unslash($_GET['key'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-        if ($order && hash_equals($order->get_order_key(), $key) && !$order->has_status('failed') && !$order->get_meta('_haptic_conversion_sent')) {
-            $lines = [];
-            foreach ($order->get_items() as $item) {
-                $lines[] = ['product' => $item->get_product(), 'quantity' => $item->get_quantity(), 'total' => $item->get_total()];
+        if ($order && hash_equals($order->get_order_key(), $key) && !$order->has_status('failed')) {
+            // Adresse de l'acheteur pour les conversions améliorées d'Optimizr Pro (haché dans le navigateur) :
+            // seulement si elles sont activées et que le visiteur a donné son accord, sinon elle n'est pas écrite
+            $email = haptic_conversions_email_wanted() ? $order->get_billing_email() : '';
+            $save = false;
+            if ($purchase && !$order->get_meta('_haptic_conversion_sent')) {
+                $lines = [];
+                foreach ($order->get_items() as $item) {
+                    $lines[] = ['product' => $item->get_product(), 'quantity' => $item->get_quantity(), 'total' => $item->get_total()];
+                }
+                $woo['purchase'] = [
+                    'transaction_id' => (string) $order->get_order_number(),
+                    'value'          => round((float) $order->get_subtotal() - (float) $order->get_discount_total(), 2),
+                    'currency'       => $order->get_currency(),
+                    'items'          => haptic_conversions_woo_items($lines),
+                    'email'          => $email,
+                    // Pour le compte de l'onglet Suivi : le serveur relit le montant sur la commande
+                    'order'          => $order->get_id() . ':' . $order->get_order_key(),
+                ];
+                $order->update_meta_data('_haptic_conversion_sent', time());
+                $save = true;
             }
-            $woo['purchase'] = [
-                'transaction_id' => (string) $order->get_order_number(),
-                'value'          => round((float) $order->get_subtotal() - (float) $order->get_discount_total(), 2),
-                'currency'       => $order->get_currency(),
-                'items'          => haptic_conversions_woo_items($lines),
-                // Pour les conversions améliorées d'Optimizr Pro (haché dans le navigateur) : seulement si elles sont
-                // activées et que le visiteur a donné son accord, sinon l'adresse n'est pas écrite dans la page
-                'email'          => haptic_conversions_email_wanted() ? $order->get_billing_email() : '',
-                // Pour le compte de l'onglet Suivi : le serveur relit le montant sur la commande
-                'order'          => $order->get_id() . ':' . $order->get_order_key(),
-            ];
-            $order->update_meta_data('_haptic_conversion_sent', time());
-            $order->save();
+            // Case d'inscription à la lettre d'information cochée à la commande (functions/conversions-optin.php)
+            $optin = (string) $order->get_meta('_haptic_newsletter_optin');
+            if ($newsletter && $optin !== '' && !$order->get_meta('_haptic_newsletter_sent')) {
+                $woo['signup'] = ['method' => $optin, 'element' => 'WooCommerce' . ($optin !== 'WooCommerce' ? ' (' . $optin . ')' : ''), 'email' => $email];
+                $order->update_meta_data('_haptic_newsletter_sent', time());
+                $save = true;
+            }
+            if ($save) {
+                $order->save();
+            }
         }
     }
 

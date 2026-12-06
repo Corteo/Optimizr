@@ -2665,12 +2665,12 @@ msgstr "Inscription à la lettre d'information"
 #. translators: %s: active newsletter plugins, e.g. "MailPoet, Brevo"
 #: functions/campaigns.php:81
 #, php-format
-msgid "%s: counted when the plugin confirms the sign-up."
-msgstr "%s : comptée quand l'extension confirme l'inscription."
+msgid "%s: counted when the plugin confirms the sign-up. Also counted when a sign-up box is ticked in a form, at checkout or under a comment."
+msgstr "%s : comptée quand l'extension confirme l'inscription. Comptée aussi quand une case d'inscription est cochée dans un formulaire, à la commande ou sous un commentaire."
 
 #: functions/campaigns.php:82
-msgid "MailPoet, Brevo or Mailchimp for WordPress is not active on this site: counted as soon as one is."
-msgstr "Ni MailPoet, ni Brevo, ni Mailchimp for WordPress n'est actif sur ce site : comptée dès que l'un d'eux le sera."
+msgid "Counted when a sign-up box is ticked in a form, at checkout or under a comment (Mailchimp, MailPoet, Brevo, Mailjet, Kit, ActiveCampaign…), or when a MailPoet, Brevo or Mailchimp for WordPress form confirms the sign-up."
+msgstr "Comptée quand une case d'inscription est cochée dans un formulaire, à la commande ou sous un commentaire (Mailchimp, MailPoet, Brevo, Mailjet, Kit, ActiveCampaign…), ou quand un formulaire MailPoet, Brevo ou Mailchimp for WordPress confirme l'inscription."
 
 #: functions/campaigns.php:78
 msgid "Click on a phone number"
@@ -4639,3 +4639,11 @@ msgstr "Couleurs"
 #: functions/cookies.php
 msgid "Used with the \"Banner colors\" appearance. The ratio shown measures how readable the text is on each button (4.5:1 minimum)."
 msgstr "Utilisées avec l'apparence « Couleurs du bandeau ». Le rapport indiqué mesure la lisibilité du texte de chaque bouton (4,5:1 minimum)."
+
+#: functions/conversions-optin.php
+msgid "Comment"
+msgstr "Commentaire"
+
+#: functions/conversions-optin.php
+msgid "Account creation"
+msgstr "Création de compte"

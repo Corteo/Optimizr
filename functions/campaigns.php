@@ -79,8 +79,8 @@ function haptic_conversion_actions()
             : __('No supported form plugin is active on this site (Contact Form 7, WPForms, Gravity Forms, Fluent Forms, Elementor Pro, Ninja Forms, Formidable): counted as soon as one is.', 'optimizr'), 'mail', (bool) $forms],
         'newsletter' => [__('Newsletter sign-up', 'optimizr'), $newsletter
             /* translators: %s: active newsletter plugins, e.g. "MailPoet, Brevo" */
-            ? sprintf(__('%s: counted when the plugin confirms the sign-up.', 'optimizr'), implode(', ', $newsletter))
-            : __('MailPoet, Brevo or Mailchimp for WordPress is not active on this site: counted as soon as one is.', 'optimizr'), 'mail', (bool) $newsletter],
+            ? sprintf(__('%s: counted when the plugin confirms the sign-up. Also counted when a sign-up box is ticked in a form, at checkout or under a comment.', 'optimizr'), implode(', ', $newsletter))
+            : __('Counted when a sign-up box is ticked in a form, at checkout or under a comment (Mailchimp, MailPoet, Brevo, Mailjet, Kit, ActiveCampaign…), or when a MailPoet, Brevo or Mailchimp for WordPress form confirms the sign-up.', 'optimizr'), 'mail', (bool) $newsletter],
         'thankyou'   => [__('Thank-you page viewed', 'optimizr'), __('Pages listed below, shown after a form or a request (/thank-you…). Works with any form, even one Optimizr does not recognize.', 'optimizr'), 'check', false],
         'phone'      => [__('Click on a phone number', 'optimizr'), __('Every tel: link, on a computer or a phone.', 'optimizr'), 'phone', true],
         'email'      => [__('Click on an email address', 'optimizr'), __('Every mailto: link.', 'optimizr'), 'mail', true],
