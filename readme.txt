@@ -4,7 +4,7 @@ Tags: seo, cookies, gdpr, security, cache
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 7.34.1
+Stable tag: 7.35.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -101,6 +101,9 @@ You choose when deactivating the plugin, or in the Tools tab. By default, settin
 When you turn it on, Optimizr writes wp-content/advanced-cache.php, adds define('WP_CACHE', true); to wp-config.php and stores pages in wp-content/cache/optimizr. The browser cache rules go into a "# BEGIN Optimizr Cache" block of .htaccess. All of this is removed when you turn the feature, the module or the plugin off. If another cache plugin is active, the page cache stays off.
 
 == Changelog ==
+
+= 7.35.0 =
+* Conversion tracking: a newsletter sign-up is now also counted when the visitor ticks a sign-up box ("I want to receive the newsletter") in a contact form (Contact Form 7, WPForms, Gravity Forms, Fluent Forms, Elementor Pro, Ninja Forms, Formidable), at WooCommerce checkout, under a comment or when creating a WooCommerce account. Works with most emailing plugins (Mailchimp for WordPress, MailPoet, Brevo, Mailjet, Kit, ActiveCampaign, Klaviyo, Omnisend, MailerLite, Newsletter...). Never counted when the box is left unticked. A box with unusual wording can be named in the campaign tracking wizard (its text or field name), or given the CSS class optimizr-newsletter.
 
 = 7.34.1 =
 * Fixed, version distributed outside WordPress.org: the Optimizr logo is now shown next to a proposed update (Dashboard > Updates). Nothing changes for the version installed from WordPress.org.

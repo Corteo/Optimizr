@@ -4,6 +4,23 @@ Toutes les évolutions notables d'Optimizr sont consignées ici.
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et la numérotation suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
+## [7.35.0] - 2026-12-06
+
+### Ajouté
+- **L'inscription à la lettre d'information par une case à cocher est comptée** (onglet Suivi, Google Analytics, Google Tag Manager, Optimizr Pro ; `functions/conversions-optin.php`, `js/optimizr-conversions.js`). Jusqu'ici, seule une inscription faite dans un formulaire MailPoet, Brevo ou Mailchimp for WordPress était vue. Une case « Je souhaite recevoir la newsletter » placée dans un autre formulaire passait inaperçue : l'outil d'emailing inscrit le visiteur côté serveur, sans rien annoncer dans la page. Optimizr reconnaît maintenant la case elle-même :
+  - **formulaire de contact** (Contact Form 7, WPForms, Gravity Forms, Fluent Forms, Elementor Pro, Ninja Forms, Formidable) : la case est lue au moment de l'envoi, l'inscription compte quand le message part vraiment, en plus du formulaire envoyé ;
+  - **commande WooCommerce** (page de commande classique ou en blocs) : la case est notée sur la commande, l'inscription compte sur la page de confirmation, une seule fois par commande ;
+  - **commentaire** et **création de compte WooCommerce** : l'inscription compte sur la page suivante, grâce à un jeton à usage unique ajouté à l'adresse puis retiré de la barre d'adresse. Un commentaire indésirable ne compte pas.
+- La case est reconnue par son nom (celui des principaux outils : Mailchimp for WordPress et Mailchimp for WooCommerce, MailPoet, Brevo, Mailjet, Kit, ActiveCampaign, Klaviyo, Omnisend, MailerLite, Sendy, Mailster, AcyMailing, FluentCRM, GetResponse, Constant Contact, Newsletter, Jetpack ; ou un nom contenant newsletter, subscribe, optin…) ou par son libellé, en français comme en anglais (« newsletter », « lettre d'information », « tenez-moi informé », « recevoir vos actualités et offres », « recevoir des communications par e-mail », « Sign me up », « Keep me updated », « receive marketing emails »…). L'outil reconnu part dans le paramètre `method` de l'évènement `sign_up`.
+- **Vos propres cases d'inscription** (assistant Suivi des campagnes › Conversions › « Vos cases d'inscription à la lettre », une par ligne) : pour une case au texte inhabituel, saisissez son texte (ou une partie, par exemple « la Gazette du Club ») ou le nom du champ. Elle est alors reconnue comme une inscription, toujours seulement si elle est cochée. Autre moyen, sans réglage : donner à la case, ou à son bloc, la classe CSS `optimizr-newsletter`. Le texte se compare sans tenir compte des majuscules ni de la forme de l'apostrophe (’ ou ').
+- Test automatique `tests/conversions-optin.php` (77 vérifications).
+
+### À savoir
+- **Une case décochée ne compte jamais.** Les cases qui ne sont pas une inscription sont écartées : suivi des réponses aux commentaires, mémorisation du nom pour les commentaires, consentement SMS, désinscription, « recevoir une copie de ce message ».
+- Pour un développeur : filtre `haptic_newsletter_optin_patterns` (motifs de reconnaissance).
+- Un formulaire envoyé sans AJAX (page rechargée) compte toujours comme formulaire envoyé, mais sa case n'est pas lue : la page qui affiche la confirmation ne la connaît plus.
+- Rien ne change pour les formulaires MailPoet, Brevo et Mailchimp for WordPress, déjà suivis.
+
 ## [7.34.1] - 2026-12-01
 
 ### Corrigé

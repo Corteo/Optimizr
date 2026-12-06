@@ -3,7 +3,8 @@
  *
  * Actions suivies (window.optimizrConversions.actions) : formulaire envoyé (form : Contact Form 7, WPForms, Gravity
  * Forms, Fluent Forms, Elementor Pro, Ninja Forms, Formidable), inscription à la lettre d'information MailPoet,
- * Brevo ou Mailchimp for WordPress (newsletter), page de remerciement (thankyou), clic sur un numéro de téléphone
+ * Brevo ou Mailchimp for WordPress, ou par une case cochée dans un de ces formulaires, une commande WooCommerce, un
+ * commentaire ou une création de compte (newsletter), page de remerciement (thankyou), clic sur un numéro de téléphone
  * (phone), une adresse email (email), WhatsApp (whatsapp), un service de prise de rendez-vous (booking), un
  * itinéraire (directions), un élément de classe optimizr-conversion (cta), un fichier (download), le formulaire
  * d'avis Google (review), un réseau social (social) ; WooCommerce : add_to_cart, begin_checkout, purchase.
@@ -216,12 +217,97 @@
     }
 
     /*
+     * Lettre d'information. method : outil d'emailing ou extension d'origine (paramètre recommandé de l'évènement
+     * GA4 sign_up). inputs : champs du formulaire [{ name, value }], comme pour Contact Form 7 (Optimizr Pro en tire
+     * l'email des conversions améliorées). element : élément du site pour l'onglet Suivi.
+     */
+    function signUp(method, formId, inputs, element) {
+        if (!enabled.newsletter) return;
+        track('newsletter', { method: method, form_id: String(formId || '') }, { inputs: inputs || [] }, element);
+    }
+
+    /*
+     * Case « Je souhaite recevoir la newsletter » d'un formulaire (functions/conversions-optin.php) : case cochée
+     * (ou bouton « Oui » choisi) reconnue par son nom ou son libellé. Renvoie { method } ou null.
+     */
+    var test = function (re, text) { return !!(re && text && re.test(text)); };
+    // Espaces et apostrophes typographiques ramenés à leur forme simple (’ saisi ' dans l'assistant, et l'inverse)
+    var clean = function (text) { return String(text || '').replace(/[\u2018\u2019\u02bc`]/g, "'").replace(/\s+/g, ' ').trim(); };
+    var optin = null;
+    if (enabled.newsletter && config.optin) {
+        var regex = function (source) {
+            try { return source ? new RegExp(source, 'i') : null; } catch (e) { return null; }
+        };
+        optin = {
+            names: regex(config.optin.names),
+            excludeNames: regex(config.optin.exclude_names),
+            labels: regex(config.optin.labels),
+            excludeLabels: regex(config.optin.exclude_labels),
+            tools: Object.keys(config.optin.tools || {}).map(function (tool) { return [tool, regex(config.optin.tools[tool])]; }),
+            // Cases propres au site, saisies dans l'assistant : texte de la case (ou une partie), ou nom du champ
+            custom: (config.optin.custom || []).map(function (entry) { return clean(entry).toLowerCase(); }).filter(Boolean)
+        };
+    }
+
+    // Libellé d'une case : balise label, attribut aria-label, ou bloc du champ s'il est court
+    function optinLabel(input) {
+        var text = input.getAttribute('aria-label') || '';
+        if (input.id && window.CSS && CSS.escape) {
+            var forLabel = input.form ? input.form.querySelector('label[for="' + CSS.escape(input.id) + '"]') : null;
+            if (forLabel) text += ' ' + forLabel.textContent;
+        }
+        var label = input.closest('label');
+        if (label) text += ' ' + label.textContent;
+        var group = input.closest('.wpcf7-form-control-wrap, .gfield, .wpforms-field, .elementor-field-group, .ff-el-group, '
+            + '.nf-field-container, .frm_form_field, .form-row, .comment-form-cookies-consent, p, li');
+        if (group && clean(group.textContent).length < 300) text += ' ' + group.textContent;
+        return clean(text);
+    }
+
+    // Case désignée par le propriétaire du site : classe CSS optimizr-newsletter (sur la case ou son bloc), texte
+    // saisi dans l'assistant contenu dans le libellé, ou nom du champ
+    function customOptin(input, text) {
+        if (input.closest('.optimizr-newsletter')) return true;
+        text = text.toLowerCase();
+        var name = (input.name || '').toLowerCase();
+        for (var i = 0; i < optin.custom.length; i++) {
+            var entry = optin.custom[i];
+            if (text.indexOf(entry) > -1 || name === entry || (entry.indexOf(' ') === -1 && name.indexOf(entry) > -1)) return true;
+        }
+        return false;
+    }
+
+    function optinOf(form) {
+        if (!optin || !form || !form.querySelectorAll) return null;
+        var inputs = form.querySelectorAll('input[type="checkbox"]:checked, input[type="radio"]:checked');
+        for (var i = 0; i < inputs.length; i++) {
+            var input = inputs[i];
+            var name = (input.name || '') + ' ' + (input.id || '');
+            var value = clean(input.value);
+            var label = optinLabel(input);
+            // Bouton radio : seulement la réponse « Oui » d'une question sur la lettre d'information
+            if (input.type === 'radio' && !/^(oui|yes|y|1|true|on|si|sí|ja)$/i.test(value)) continue;
+            if (!customOptin(input, label + ' ' + value)) {
+                if (test(optin.excludeNames, name) || test(optin.excludeLabels, label + ' ' + value)) continue;
+                if (!test(optin.names, input.name || '') && !test(optin.labels, label + ' ' + value)) continue;
+            }
+            var method = '';
+            for (var t = 0; t < optin.tools.length; t++) {
+                if (test(optin.tools[t][1], input.name || '')) { method = optin.tools[t][0]; break; }
+            }
+            return { method: method };
+        }
+        return null;
+    }
+
+    /*
      * Formulaires : message réellement envoyé, jamais au simple clic. Les champs saisis sont relevés à l'envoi
      * (l'extension vide souvent le formulaire avant d'annoncer le succès) et accompagnent la conversion (inputs).
      */
-    if (enabled.form) {
+    if (enabled.form || enabled.newsletter) {
         var submitted = window.WeakMap ? new WeakMap() : null;
         var lastFields = [];
+        var lastOptin = null;
         var formFields = function (form) {
             var fields = [];
             if (!form || !window.FormData) return fields;
@@ -237,13 +323,23 @@
         document.addEventListener('submit', function (e) {
             if (!e.target || e.target.tagName !== 'FORM') return;
             lastFields = formFields(e.target);
-            if (submitted) submitted.set(e.target, lastFields);
+            // Case d'inscription cochée au moment de l'envoi (l'extension peut vider le formulaire avant le succès)
+            lastOptin = enabled.newsletter ? optinOf(e.target) : null;
+            if (submitted) submitted.set(e.target, { fields: lastFields, optin: lastOptin });
         }, true);
-        var fieldsOf = function (form) {
-            return (form && submitted && submitted.get(form)) || lastFields;
+        var sentOf = function (form) {
+            return (form && submitted && submitted.get(form)) || { fields: lastFields, optin: lastOptin };
         };
         var formSent = function (plugin, formId, form, inputs) {
-            track('form', { form_plugin: plugin, form_id: String(formId || '') }, { inputs: inputs || fieldsOf(form) });
+            var sent = sentOf(form);
+            var fields = inputs && inputs.length ? inputs : sent.fields;
+            if (enabled.form) track('form', { form_plugin: plugin, form_id: String(formId || '') }, { inputs: fields });
+            // Message envoyé avec la case « Je souhaite recevoir la newsletter » cochée : inscription aussi
+            if (sent.optin) {
+                signUp(sent.optin.method || plugin, formId, fields, plugin + (formId ? ' #' + formId : ''));
+                sent.optin = null;
+                if (!form) lastOptin = null;
+            }
         };
 
         // Contact Form 7
@@ -314,15 +410,10 @@
     }
 
     /*
-     * Lettre d'information : inscription confirmée par l'extension, jamais au simple clic.
-     * method : extension d'origine (paramètre recommandé de l'évènement GA4 sign_up). inputs : champs du formulaire
-     * [{ name, value }], comme pour Contact Form 7 (Optimizr Pro en tire l'email des conversions améliorées).
+     * Lettre d'information : inscription confirmée par l'extension (formulaires MailPoet, Brevo, Mailchimp for
+     * WordPress), jamais au simple clic. Les cases à cocher sont vues avec les formulaires, plus haut.
      */
     if (enabled.newsletter) {
-        var signUp = function (method, formId, inputs) {
-            track('newsletter', { method: method, form_id: String(formId || '') }, { inputs: inputs || [] });
-        };
-
         // Requête AJAX jQuery : données envoyées en chaîne (a=1&b=2) ou en tableau [{ name, value }]
         var ajaxFields = function (data) {
             var fields = [];
@@ -442,6 +533,21 @@
     if (woo.added) shop('add_to_cart', woo.added);
     if (woo.checkout) shop('begin_checkout', woo.checkout);
     if (woo.purchase) shop('purchase', woo.purchase, { inputs: woo.purchase.email ? [{ name: 'email', value: woo.purchase.email }] : [] });
+
+    /*
+     * Case d'inscription cochée dans une commande WooCommerce (lue par le serveur, une fois par commande), un
+     * commentaire ou une création de compte (jeton à usage unique de l'adresse, retiré ensuite de la barre d'adresse).
+     */
+    if (woo.signup) {
+        signUp(woo.signup.method, 'checkout', woo.signup.email ? [{ name: 'email', value: woo.signup.email }] : [], woo.signup.element);
+    }
+    if (config.signup) {
+        signUp(config.signup.method, '', [], config.signup.element);
+    }
+    if (window.history && history.replaceState && /[?&]optimizr-signup=/.test(window.location.search)) {
+        var search = window.location.search.replace(/([?&])optimizr-signup=[^&]*&?/, '$1').replace(/[?&]$/, '');
+        history.replaceState(history.state, '', window.location.pathname + search + window.location.hash);
+    }
 
     if (enabled.add_to_cart) {
         var addedToCart = function (button) {

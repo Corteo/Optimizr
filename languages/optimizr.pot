@@ -2,7 +2,7 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Optimizr 7.32.3\n"
+"Project-Id-Version: Optimizr 7.35.0\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -2662,11 +2662,11 @@ msgstr ""
 
 #. translators: %s: active newsletter plugins, e.g. "MailPoet, Brevo"
 #: functions/campaigns.php:81
-msgid "%s: counted when the plugin confirms the sign-up."
+msgid "%s: counted when the plugin confirms the sign-up. Also counted when a sign-up box is ticked in a form, at checkout or under a comment."
 msgstr ""
 
 #: functions/campaigns.php:82
-msgid "MailPoet, Brevo or Mailchimp for WordPress is not active on this site: counted as soon as one is."
+msgid "Counted when a sign-up box is ticked in a form, at checkout or under a comment (Mailchimp, MailPoet, Brevo, Mailjet, Kit, ActiveCampaign…), or when a MailPoet, Brevo or Mailchimp for WordPress form confirms the sign-up."
 msgstr ""
 
 #: functions/campaigns.php:78
@@ -4626,4 +4626,28 @@ msgstr ""
 
 #: functions/cookies.php
 msgid "Used with the \"Banner colors\" appearance. The ratio shown measures how readable the text is on each button (4.5:1 minimum)."
+msgstr ""
+
+#: functions/conversions-optin.php
+msgid "Comment"
+msgstr ""
+
+#: functions/conversions-optin.php
+msgid "Account creation"
+msgstr ""
+
+#: functions/campaigns.php
+msgid "Your newsletter checkboxes"
+msgstr ""
+
+#: functions/campaigns.php
+msgid "optional, one per line"
+msgstr ""
+
+#: functions/campaigns.php
+msgid "I want to receive the Club letter"
+msgstr ""
+
+#: functions/campaigns.php
+msgid "Text written next to the box, or a part of it, or the name of the field. Only needed if a ticked box is not recognized. You can also give the box, or its block, the CSS class optimizr-newsletter. Used by “Newsletter sign-up”."
 msgstr ""
