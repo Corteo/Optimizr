@@ -57,6 +57,39 @@ function haptic_tac_appearance()
     return in_array($value, ['theme', 'custom'], true) ? $value : $default;
 }
 
+/**
+ * Mode de consentement Google (7.36.0) : ce que font Google Analytics 4 (et Google Ads avec Optimizr Pro) tant que
+ * le visiteur n'a pas accepté.
+ * - 'basic' (par défaut) : rien n'est demandé à Google avant l'accord, ni après un refus ;
+ * - 'advanced' : le script de Google est chargé à chaque visite et envoie des signaux sans cookie tant que le
+ *   visiteur n'a pas accepté (Google s'en sert pour estimer les conversions). C'était le seul comportement avant la
+ *   7.36.0 : les sites déjà réglés le gardent (haptic_options_maybe_upgrade()).
+ * Google Tag Manager n'est pas concerné : il n'est chargé qu'après l'accord, dans les deux modes.
+ */
+function haptic_tac_google_consent_mode()
+{
+    return get_option('haptic_option_google_consent_mode') === 'advanced' ? 'advanced' : 'basic';
+}
+
+/**
+ * Contenus intégrés proposés au visiteur sans réglage : service Tarteaucitron => sélecteur CSS de la balise qui
+ * l'utilise. Un service n'est déclaré que sur les pages qui contiennent cette balise (7.36.0) : avant, les six
+ * étaient déclarés partout, et « Tout accepter » chargeait les scripts de Facebook, X et YouTube sur chaque page.
+ * Par le filtre haptic_tarteaucitron_embeds : true déclare le service sur toutes les pages, false jamais.
+ * « youtubeapi » (API des lecteurs YouTube, pour le code d'un thème) n'a pas de balise : il se déclare par le filtre.
+ */
+function haptic_tarteaucitron_embeds()
+{
+    return (array) apply_filters('haptic_tarteaucitron_embeds', [
+        'facebook'          => '.fb-post,.fb-follow,.fb-activity,.fb-send,.fb-share-button,.fb-like,.fb-video',
+        'maps_noapi'        => '.googlemaps_embed',
+        'twitterwidgetsapi' => '.tacTwitterAPI',
+        'dailymotion'       => '.dailymotion_player',
+        'youtube'           => '.youtube_player',
+        'youtubeapi'        => false,
+    ]);
+}
+
 /** Couleur enregistrée (ou par défaut) d'une option de haptic_tac_colors(), modifiable par le filtre haptic_tac_color. */
 function haptic_tac_color($option)
 {
@@ -123,6 +156,11 @@ function haptic_options_register_cookie_settings()
     foreach (array_keys(haptic_tac_colors()) as $option) {
         register_setting($group, $option, ['sanitize_callback' => 'sanitize_hex_color']);
     }
+    register_setting($group, 'haptic_option_google_consent_mode', [
+        'sanitize_callback' => function ($value) {
+            return $value === 'advanced' ? 'advanced' : 'basic';
+        },
+    ]);
     foreach (haptic_cookie_services() as $category) {
         foreach (array_keys($category['services']) as $service_key) {
             register_setting($group, "haptic_option_service_{$service_key}", [
@@ -138,7 +176,12 @@ function haptic_options_register_cookie_settings()
         __('Consent banner', 'optimizr'),
         function () {
             /* translators: %s: URL of the Settings > Privacy screen */
-            echo '<p>' . wp_kses_post(sprintf(__('Powered by Tarteaucitron. The services below are only loaded after the visitor consents. The banner links to the privacy policy chosen in <a href="%s">Settings › Privacy</a>, once that page is published.', 'optimizr'), esc_url(admin_url('options-privacy.php')))) . '</p>';
+            $text = haptic_tac_google_consent_mode() === 'advanced'
+                /* translators: %s: URL of the Settings > Privacy screen */
+                ? __('Powered by Tarteaucitron. The services below are only loaded after the visitor consents, except the Google script in advanced consent mode (see below). The banner links to the privacy policy chosen in <a href="%s">Settings › Privacy</a>, once that page is published.', 'optimizr')
+                /* translators: %s: URL of the Settings > Privacy screen */
+                : __('Powered by Tarteaucitron. The services below are only loaded after the visitor consents. The banner links to the privacy policy chosen in <a href="%s">Settings › Privacy</a>, once that page is published.', 'optimizr');
+            echo '<p>' . wp_kses_post(sprintf($text, esc_url(admin_url('options-privacy.php')))) . '</p>';
         },
         $page,
         ['toggle' => 'haptic_option_enable_tarteaucitron', 'toggle_label' => __('Show the consent banner', 'optimizr')]
@@ -160,6 +203,9 @@ function haptic_options_register_cookie_settings()
         $page
     );
     add_settings_field('haptic-tac-services', '', 'haptic_options_services_callback', $page, 'haptic-cookies-services', ['layout' => 'stacked']);
+    add_settings_field('haptic-tac-consent-mode', __('Google consent mode', 'optimizr'), 'haptic_options_google_consent_mode_callback', $page, 'haptic-cookies-services', [
+        'description' => __('Basic: nothing is requested from Google until the visitor accepts. Advanced: the Google Analytics script (and Google Ads) is loaded on every visit and sends signals without cookies while the visitor has not accepted or has refused; Google uses them to estimate conversions. Advanced mode contacts Google without consent: check that it suits your privacy policy. Google Tag Manager is only loaded after consent in both modes.', 'optimizr'),
+    ]);
 }
 add_action('admin_init', 'haptic_options_register_cookie_settings');
 
@@ -196,6 +242,26 @@ function haptic_options_tarteaucitron_appearance_callback()
     foreach ($choices as $value => $label) {
         printf(
             '<label class="optimizr-segmented__option"><input type="radio" name="haptic_option_tarteaucitron_appearance" value="%s" data-tac-appearance %s><span>%s</span></label>',
+            esc_attr($value),
+            checked($selected, $value, false),
+            esc_html($label)
+        );
+    }
+    echo '</div>';
+}
+
+function haptic_options_google_consent_mode_callback()
+{
+    $choices = [
+        'basic'    => _x('Basic', 'Google consent mode', 'optimizr'),
+        'advanced' => _x('Advanced', 'Google consent mode', 'optimizr'),
+    ];
+    $selected = haptic_tac_google_consent_mode();
+
+    echo '<div class="optimizr-segmented" role="radiogroup" aria-label="' . esc_attr__('Google consent mode', 'optimizr') . '">';
+    foreach ($choices as $value => $label) {
+        printf(
+            '<label class="optimizr-segmented__option"><input type="radio" name="haptic_option_google_consent_mode" value="%s" %s><span>%s</span></label>',
             esc_attr($value),
             checked($selected, $value, false),
             esc_html($label)
@@ -273,7 +339,7 @@ function haptic_options_services_callback()
     }
 
     echo '<p class="optimizr-services__empty" data-optimizr-services-empty hidden>' . esc_html__('No service matches this search.', 'optimizr') . '</p>';
-    echo '<p class="optimizr-services__footer">' . esc_html__('Always offered to visitors, no setup needed: YouTube, Dailymotion, X (Twitter), Facebook, Google Maps without a key.', 'optimizr') . '</p>';
+    echo '<p class="optimizr-services__footer">' . esc_html__('Offered to visitors on the pages that embed them, no setup needed: YouTube, Dailymotion, X (Twitter), Facebook, Google Maps without a key.', 'optimizr') . '</p>';
     echo '</div>';
 }
 
@@ -366,7 +432,13 @@ add_action('haptic_admin_aside_cookies', function () {
     </section>
     <div class="optimizr-callout">
         <?php echo wp_kses(haptic_icon('info', 18), haptic_kses_ui()); ?>
-        <span><?php echo esc_html(apply_filters('haptic_cookies_consent_note', __('Google Consent Mode v2 is sent automatically to Google Analytics 4 and Google Tag Manager.', 'optimizr'))); ?></span>
+        <span><?php
+            $note = apply_filters('haptic_cookies_consent_note', __('Google Consent Mode v2 is sent automatically to Google Analytics 4 and Google Tag Manager.', 'optimizr'));
+            $mode = haptic_tac_google_consent_mode() === 'advanced'
+                ? __('Advanced mode: the Google script is loaded on every visit and sends signals without cookies until the visitor accepts.', 'optimizr')
+                : __('Basic mode: nothing is requested from Google until the visitor accepts.', 'optimizr');
+            echo esc_html($note . ' ' . $mode);
+        ?></span>
     </div>
     <?php
 });
@@ -424,7 +496,8 @@ function haptic_tarteaucitron_inline_script()
         // Bing Consent Mode coupé (7.32.2) : avec lui, le service Clarity de Tarteaucitron (fourni par Optimizr Pro)
         // se chargeait avant la réponse du visiteur et après un refus, en annonçant à Clarity un accord donné
         'bingConsentMode'         => false,
-        'softConsentMode'         => false,
+        // Mode basique : Google Analytics et Google Ads ne sont pas chargés sans accord (haptic_tac_google_consent_mode())
+        'softConsentMode'         => haptic_tac_google_consent_mode() === 'basic',
         'dataLayer'               => false,
         'serverSide'              => false,
         'partnersList'            => false,
@@ -466,17 +539,30 @@ function haptic_tarteaucitron_inline_script()
         }
     }
 
-    // Services toujours proposés au visiteur, puis Google Consent Mode v2
-    $jobs = array_merge($jobs, [
-        'facebook', 'maps_noapi', 'twitterwidgetsapi', 'dailymotion', 'youtube', 'youtubeapi',
-        'gcmadstorage', 'gcmanalyticsstorage', 'gcmfunctionality', 'gcmpersonalization', 'gcmadsuserdata', 'gcmsecurity',
-    ]);
-
     foreach ($user as $key => $value) {
         $js .= 'tarteaucitron.user[' . wp_json_encode($key) . '] = ' . wp_json_encode($value, JSON_HEX_TAG) . ";\n";
     }
     $js .= 'tarteaucitron.job = tarteaucitron.job || [];' . "\n";
     foreach ($jobs as $job) {
+        $js .= 'tarteaucitron.job.push(' . wp_json_encode($job) . ");\n";
+    }
+
+    // Contenus intégrés : déclarés seulement si la page en contient (le script est dans le pied de page, le contenu
+    // est déjà lu), ou sur toutes les pages si le filtre haptic_tarteaucitron_embeds le demande
+    $embeds = [];
+    foreach (haptic_tarteaucitron_embeds() as $job => $selector) {
+        if ($selector === true || (is_string($selector) && trim($selector) !== '')) {
+            $embeds[sanitize_key($job)] = $selector === true ? true : trim($selector);
+        }
+    }
+    if ($embeds) {
+        $js .= '(function (embeds) { Object.keys(embeds).forEach(function (job) { var found = embeds[job] === true; '
+            . 'try { found = found || !!document.querySelector(embeds[job]); } catch (e) {} '
+            . 'if (found) tarteaucitron.job.push(job); }); })(' . wp_json_encode($embeds, JSON_HEX_TAG) . ");\n";
+    }
+
+    // Google Consent Mode v2
+    foreach (['gcmadstorage', 'gcmanalyticsstorage', 'gcmfunctionality', 'gcmpersonalization', 'gcmadsuserdata', 'gcmsecurity'] as $job) {
         $js .= 'tarteaucitron.job.push(' . wp_json_encode($job) . ");\n";
     }
 

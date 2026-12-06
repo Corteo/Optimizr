@@ -385,6 +385,12 @@ function haptic_options_maybe_upgrade()
         delete_transient('optimizr_github_token');
     }
 
+    if (version_compare($installed, '7.36.0', '<') && get_option('haptic_option_enable_tarteaucitron') && get_option('haptic_option_google_consent_mode') === false) {
+        // Bandeau déjà en service : le site garde le mode de consentement Google qu'il avait (avancé, le seul avant
+        // la 7.36.0). Les nouveaux sites partent en mode basique.
+        update_option('haptic_option_google_consent_mode', 'advanced');
+    }
+
     update_option('haptic_optimizr_version', HAPTIC_OPTIMIZR_VERSION);
 }
 // Sur init (tard) : types de contenu et shortcodes chargés, nécessaires pour comparer les extraits

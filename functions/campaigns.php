@@ -521,6 +521,12 @@ function haptic_campaigns_step_consent()
     </div>
     <ul class="ob-checks">
         <li class="ob-checks__item is-ok"><?php echo wp_kses(haptic_icon('check', 16), haptic_kses_ui()); ?><span><?php esc_html_e('Google Consent Mode v2 sent automatically (ad_storage, analytics_storage, ad_user_data, ad_personalization).', 'optimizr'); ?></span></li>
+        <li class="ob-checks__item is-ok"><?php echo wp_kses(haptic_icon('check', 16), haptic_kses_ui()); ?><span>
+            <?php echo esc_html(haptic_tac_google_consent_mode() === 'advanced'
+                ? __('Advanced mode: the Google script is loaded on every visit and sends signals without cookies until the visitor accepts.', 'optimizr')
+                : __('Basic mode: nothing is requested from Google until the visitor accepts.', 'optimizr')); ?>
+            <a href="<?php echo esc_url(haptic_admin_tab_url('cookies')); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e('Change the mode', 'optimizr'); ?> ↗</a>
+        </span></li>
         <li class="ob-checks__item <?php echo $published ? 'is-ok' : 'is-warn'; ?>"><?php echo wp_kses(haptic_icon($published ? 'check' : 'alert', 16), haptic_kses_ui()); ?><span>
             <?php if ($published) : ?>
                 <?php esc_html_e('Privacy policy published and linked from the banner.', 'optimizr'); ?>

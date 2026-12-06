@@ -4,6 +4,27 @@ Toutes les évolutions notables d'Optimizr sont consignées ici.
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et la numérotation suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
+## [7.36.0] - 2026-12-06
+
+### Ajouté
+- **Mode de consentement Google** (onglet Cookies › Services ; `functions/cookies.php`, `haptic_tac_google_consent_mode()`). Deux modes, pour Google Analytics 4 (et Google Ads avec Optimizr Pro) :
+  - **Basique**, par défaut sur un nouveau site : rien n'est demandé à Google tant que le visiteur n'a pas accepté, ni après un refus ;
+  - **Avancé** : le script de Google est chargé à chaque visite et envoie des signaux sans cookie tant que le visiteur n'a pas accepté. Google s'en sert pour estimer les conversions qu'il ne voit pas.
+- Filtre `haptic_tarteaucitron_embeds` : contenus intégrés proposés par le bandeau (voir ci-dessous).
+- Test automatique `tests/cookies-consent.php` (22 vérifications).
+
+### Modifié
+- **Le plugin dit ce qu'il fait.** Jusqu'ici, le mode avancé était le seul comportement, alors que l'onglet Cookies annonçait « Les services ci-dessous ne sont chargés qu'après accord du visiteur » : à la première visite, avant tout choix, et après un refus, le navigateur demandait `googletagmanager.com/gtag/js`. Les textes de l'onglet Cookies et de l'assistant Suivi des campagnes décrivent maintenant le mode en service.
+- **Les sites dont le bandeau est déjà affiché gardent le mode avancé** : rien ne change pour eux à la mise à jour, mais le réglage est là pour passer en basique. Un site qui active le bandeau après cette version part en mode basique.
+- **YouTube, Dailymotion, X (Twitter), Facebook et Google Maps sans clé ne sont proposés que sur les pages qui en contiennent** (`haptic_tarteaucitron_embeds()`). Ces services étaient déclarés sur toutes les pages : un visiteur qui cliquait « Tout accepter » chargeait les scripts de Facebook (`connect.facebook.net/…/sdk.js`), de X (`platform.twitter.com/widgets.js`) et de YouTube (`youtube.com/player_api`) sur chaque page, même sans vidéo ni bouton. Le panneau de préférences du bandeau ne liste plus que les services réellement présents.
+
+### À savoir
+- **Mode basique et mesure** : sans accord, Google ne reçoit plus rien, donc ne modélise plus les conversions des visiteurs qui refusent. L'onglet Suivi continue de les compter, sans cookie.
+- **Thème qui pilote des lecteurs YouTube par l'API** (`YT.Player`) : le service `youtubeapi` de Tarteaucitron n'a pas de balise à reconnaître et n'est plus déclaré. Pour le garder : `add_filter('haptic_tarteaucitron_embeds', function ($embeds) { $embeds['youtubeapi'] = true; return $embeds; });`
+- Un contenu intégré ajouté à la page après son chargement (par un script) n'est pas vu : le même filtre, avec `true`, déclare son service sur toutes les pages.
+- Google Tag Manager n'est pas concerné par le mode : il n'est chargé qu'après l'accord, comme avant.
+- Vérifié dans Chromium (Playwright) avec un bouchon à la place des serveurs tiers : en mode basique, aucun appel à Google sans choix ni après un refus, et les conversions en attente partent si le visiteur accepte ensuite sur la même page ; en mode avancé, comportement d'avant ; une page sans vidéo ne déclare plus YouTube, une page avec `.youtube_player` le déclare. Pas encore vérifié sur un vrai site.
+
 ## [7.35.1] - 2026-12-06
 
 ### Corrigé
