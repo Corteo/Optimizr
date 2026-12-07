@@ -81,10 +81,23 @@
         last[action] = now;
 
         params = params || {};
-        if (config.gtag && typeof window.gtag === 'function') {
-            window.gtag('event', event.ga4, params);
+
+        // Compte connecté qui peut modifier le site (7.36.0) : la conversion est montrée, pas comptée ni envoyée
+        if (config.preview) {
+            notice(action);
+            return;
         }
-        if (config.gtm && window.dataLayer && typeof window.dataLayer.push === 'function') {
+
+        // Google Analytics / Google Ads : gtag() n'existe qu'une fois le script de Google chargé par Tarteaucitron,
+        // après le chargement de la page. Une conversion vue avant (commande, page de remerciement) l'attend.
+        if (config.gtag) {
+            when(function () { return typeof window.gtag === 'function'; }, function () {
+                window.gtag('event', event.ga4, params);
+            }, TOOL_WAIT);
+        }
+        // Google Tag Manager lit toute sa file à son chargement : la conversion peut y être déposée d'avance
+        if (config.gtm) {
+            window.dataLayer = window.dataLayer || [];
             var data = { event: 'optimizr_conversion', conversion_action: action, conversion_event: event.ga4 };
             Object.keys(params).forEach(function (key) { data[key] = params[key]; });
             window.dataLayer.push(data);
@@ -94,38 +107,126 @@
         if (extra) {
             Object.keys(extra).forEach(function (key) { detail[key] = extra[key]; });
         }
-        var custom;
-        try {
-            custom = new CustomEvent('optimizr:conversion', { detail: detail });
-        } catch (e) {
-            custom = document.createEvent('CustomEvent');
-            custom.initCustomEvent('optimizr:conversion', false, false, detail);
-        }
-        document.dispatchEvent(custom);
+        // Champs du formulaire (7.36.0) : seules les adresses e-mail accompagnent la conversion, et seulement si
+        // quelqu'un s'en sert (conversions améliorées d'Optimizr Pro). Le reste de la saisie ne quitte pas le formulaire.
+        if (detail.inputs) detail.inputs = config.inputs ? emailsOnly(detail.inputs) : [];
+        // Une conversion vue pendant la lecture de la page est annoncée une fois la page lue : les scripts placés
+        // après celui-ci (Optimizr Pro) n'écoutent pas encore
+        onReady(function () {
+            var custom;
+            try {
+                custom = new CustomEvent('optimizr:conversion', { detail: detail });
+            } catch (e) {
+                custom = document.createEvent('CustomEvent');
+                custom.initCustomEvent('optimizr:conversion', false, false, detail);
+            }
+            document.dispatchEvent(custom);
+        });
 
         // Compte anonyme pour l'onglet Suivi : action, chemin de la page, accord du visiteur pour la mesure
         // d'audience, type d'appareil, élément du site qui a servi ; numéro de commande pour un achat (le montant
-        // est relu côté serveur). Ni cookie ni donnée du visiteur.
+        // est relu côté serveur). Ni cookie ni donnée du visiteur. L'accord n'est connu qu'une fois le bandeau
+        // prêt : le signal l'attend, et part de toute façon si le visiteur quitte la page avant.
         if (config.ping && navigator.sendBeacon && window.FormData) {
-            var body = new FormData();
-            body.append('action', 'haptic_conversion_seen');
-            body.append('type', action);
-            // Chemin de la page et sa signature, écrits par le site : le compteur refuse une adresse inventée
-            body.append('page', config.page || window.location.pathname);
-            if (config.sig) body.append('sig', config.sig);
-            body.append('consent', consentState());
-            body.append('device', deviceType());
-            body.append('element', (element || elementOf(action, params)).slice(0, 100));
-            if (action === 'purchase' && config.woo && config.woo.purchase) body.append('order', config.woo.purchase.order || '');
-            navigator.sendBeacon(config.ping, body);
+            var label = (element || elementOf(action, params)).slice(0, 100);
+            when(settled, function () {
+                var body = new FormData();
+                body.append('action', 'haptic_conversion_seen');
+                body.append('type', action);
+                // Chemin de la page et sa signature, écrits par le site : le compteur refuse une adresse inventée
+                body.append('page', config.page || window.location.pathname);
+                if (config.sig) body.append('sig', config.sig);
+                body.append('consent', consentState());
+                body.append('device', deviceType());
+                body.append('element', label);
+                if (action === 'purchase' && config.woo && config.woo.purchase) body.append('order', config.woo.purchase.order || '');
+                navigator.sendBeacon(config.ping, body);
+            }, SETTLE_WAIT, true);
         }
     }
 
-    // 1 : Google Analytics ou Tag Manager accepté ; 0 : refusé ou pas encore choisi ; 2 : aucun outil de mesure
+    /*
+     * Attente d'un outil. Tarteaucitron lance ses services après le chargement de la page, et le script de Google
+     * arrive encore après : une conversion vue dès l'ouverture de la page (commande WooCommerce, page de
+     * remerciement, inscription annoncée par le serveur) partait avant, donc nulle part.
+     * when(test, run, limit, always) : run() dès que test() est vrai, vérifié quatre fois par seconde pendant
+     * limit millisecondes. Passé ce délai, la conversion est abandonnée (l'outil n'est jamais venu : visiteur qui
+     * refuse, bloqueur de publicité), sauf avec always, qui l'envoie quand même, comme à la fermeture de la page.
+     */
+    var TOOL_WAIT = 120000;
+    var SETTLE_WAIT = 8000;
+    var waiting = [];
+    var timer = null;
+
+    function check(leaving) {
+        var now = Date.now();
+        waiting = waiting.filter(function (item) {
+            var ready = false;
+            try { ready = item.test(); } catch (e) { /* outil illisible : on attend */ }
+            if (ready || (item.always && (leaving || now > item.until))) {
+                try { item.run(); } catch (e) { /* une conversion en échec ne bloque pas les autres */ }
+                return false;
+            }
+            return now <= item.until;
+        });
+        if (!waiting.length && timer) {
+            clearInterval(timer);
+            timer = null;
+        }
+    }
+
+    function when(test, run, limit, always) {
+        waiting.push({ test: test, run: run, until: Date.now() + limit, always: !!always });
+        check(false);
+        if (waiting.length && !timer) timer = setInterval(function () { check(false); }, 250);
+    }
+
+    window.addEventListener('pagehide', function () { check(true); });
+
+    // Le bandeau a-t-il lu le choix du visiteur ? Oui quand Tarteaucitron a traité tous les services déclarés.
+    function settled() {
+        var tac = window.tarteaucitron;
+        if (!tac) return document.readyState === 'complete';
+        var jobs = Array.isArray(tac.job) ? tac.job : [];
+        var added = tac.added || {};
+        if (!jobs.length) return false;
+        for (var i = 0; i < jobs.length; i++) {
+            if (added[jobs[i]] !== true) return false;
+        }
+        return true;
+    }
+
+    function emailsOnly(inputs) {
+        return (inputs || []).filter(function (field) {
+            return field && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(field.value || '').trim());
+        });
+    }
+
+    // Message affiché à un compte connecté : la conversion est reconnue, mais ses essais ne faussent pas les chiffres
+    function notice(action) {
+        var text = (config.preview && config.preview[action]) || action;
+        var box = document.getElementById('optimizr-conversion-notice');
+        if (!box) {
+            box = document.createElement('div');
+            box.id = 'optimizr-conversion-notice';
+            box.setAttribute('role', 'status');
+            box.style.cssText = 'position:fixed;left:16px;bottom:16px;z-index:999999;max-width:340px;padding:12px 14px;border-radius:8px;'
+                + 'background:#1e1e1e;color:#fff;font:14px/1.45 system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.25)';
+            (document.body || document.documentElement).appendChild(box);
+        }
+        box.textContent = (config.preview.message || '').replace('%s', text);
+        box.style.display = 'block';
+        clearTimeout(notice.timer);
+        notice.timer = setTimeout(function () { box.style.display = 'none'; }, 8000);
+    }
+
+    // 1 : Google Analytics ou Tag Manager accepté ; 0 : refusé ; 3 : pas encore répondu au bandeau (7.36.0) ;
+    // 2 : aucun outil de mesure
     function consentState() {
         if (!config.gtag && !config.gtm) return '2';
         var state = window.tarteaucitron && window.tarteaucitron.state ? window.tarteaucitron.state : {};
-        return (config.gtag && state.gtag === true) || (config.gtm && state.googletagmanager === true) ? '1' : '0';
+        if ((config.gtag && state.gtag === true) || (config.gtm && state.googletagmanager === true)) return '1';
+        return (config.gtag && state.gtag === false) || (config.gtm && state.googletagmanager === false) ? '0' : '3';
     }
 
     // API publique : formulaires d'autres extensions, boutons du thème
@@ -213,7 +314,9 @@
     if (enabled.thankyou && config.thankyou && config.thankyou.length) {
         var here = '/' + window.location.pathname.toLowerCase().replace(/^\/+|\/+$/g, '');
         try { here = decodeURI(here); } catch (e) { /* chemin tel quel */ }
-        if (config.thankyou.indexOf(here) > -1) track('thankyou', { page_path: here });
+        // Page rechargée ou retrouvée par « Précédent » : le contact a déjà été compté à son premier affichage (7.36.0)
+        var arrival = window.performance && performance.getEntriesByType ? (performance.getEntriesByType('navigation')[0] || {}).type : '';
+        if (config.thankyou.indexOf(here) > -1 && arrival !== 'reload' && arrival !== 'back_forward') track('thankyou', { page_path: here });
     }
 
     /*

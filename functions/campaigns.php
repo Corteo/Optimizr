@@ -494,6 +494,9 @@ function haptic_campaigns_step_conversions()
             <span class="ob-field__label"><?php esc_html_e('Thank-you pages', 'optimizr'); ?> <span class="ob-field__opt"><?php esc_html_e('one per line', 'optimizr'); ?></span></span>
             <textarea name="haptic_conversions_thankyou" rows="2" spellcheck="false" placeholder="/merci" data-summary-value="<?php esc_attr_e('Thank-you pages', 'optimizr'); ?>"><?php echo esc_textarea(implode("\n", $settings['thankyou'])); ?></textarea>
             <?php haptic_campaigns_help(__('Address or path of the page shown after the request. Used by “Thank-you page viewed”.', 'optimizr')); ?>
+            <?php if (!empty($settings['actions']['form']) && !empty($settings['actions']['thankyou'])) : ?>
+                <?php haptic_campaigns_help(__('“Contact form sent” is ticked too: if that form leads to one of these pages, the same request is counted twice. Keep only one of the two for that form.', 'optimizr')); ?>
+            <?php endif; ?>
         </label>
         <label class="ob-field ob-field--wide">
             <span class="ob-field__label"><?php esc_html_e('Your newsletter checkboxes', 'optimizr'); ?> <span class="ob-field__opt"><?php esc_html_e('optional, one per line', 'optimizr'); ?></span></span>
@@ -521,6 +524,12 @@ function haptic_campaigns_step_consent()
     </div>
     <ul class="ob-checks">
         <li class="ob-checks__item is-ok"><?php echo wp_kses(haptic_icon('check', 16), haptic_kses_ui()); ?><span><?php esc_html_e('Google Consent Mode v2 sent automatically (ad_storage, analytics_storage, ad_user_data, ad_personalization).', 'optimizr'); ?></span></li>
+        <li class="ob-checks__item is-ok"><?php echo wp_kses(haptic_icon('check', 16), haptic_kses_ui()); ?><span>
+            <?php echo esc_html(haptic_tac_google_consent_mode() === 'advanced'
+                ? __('Advanced mode: the Google script is loaded on every visit and sends signals without cookies until the visitor accepts.', 'optimizr')
+                : __('Basic mode: nothing is requested from Google until the visitor accepts.', 'optimizr')); ?>
+            <a href="<?php echo esc_url(haptic_admin_tab_url('cookies')); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e('Change the mode', 'optimizr'); ?> ↗</a>
+        </span></li>
         <li class="ob-checks__item <?php echo $published ? 'is-ok' : 'is-warn'; ?>"><?php echo wp_kses(haptic_icon($published ? 'check' : 'alert', 16), haptic_kses_ui()); ?><span>
             <?php if ($published) : ?>
                 <?php esc_html_e('Privacy policy published and linked from the banner.', 'optimizr'); ?>
@@ -544,7 +553,7 @@ function haptic_campaigns_render_done()
 
     $checks = apply_filters('haptic_campaigns_checks', [
         [__('Check the tags', 'optimizr'), __('Open the site in a private window, accept the cookies, then check with Google Tag Assistant that your tags fire.', 'optimizr'), 'https://tagassistant.google.com/'],
-        [__('Test a conversion', 'optimizr'), __('Send the contact form or click the phone number, then look for the event in Google Analytics › Reports › Realtime.', 'optimizr'), 'https://analytics.google.com/'],
+        [__('Test a conversion', 'optimizr'), __('Still in that private window, send the contact form or click the phone number, then look for the event in Google Analytics › Reports › Realtime. While you are logged in, Optimizr shows what it detected but does not count it.', 'optimizr'), 'https://analytics.google.com/'],
         [__('Mark the key events', 'optimizr'), __('In Google Analytics › Admin › Events, mark generate_lead, sign_up and the click events you track as key events (they show up after the first conversion).', 'optimizr'), ''],
         [__('Link Google Analytics and Google Ads', 'optimizr'), __('Google Analytics › Admin › Product links › Google Ads, then import the key events as conversions in Google Ads.', 'optimizr'), ''],
     ]);

@@ -787,8 +787,42 @@ msgid "No service matches this search."
 msgstr "Aucun service ne correspond à cette recherche."
 
 #: functions/cookies.php
-msgid "Always offered to visitors, no setup needed: YouTube, Dailymotion, X (Twitter), Facebook, Google Maps without a key."
-msgstr "Toujours proposés au visiteur, sans réglage : YouTube, Dailymotion, X (Twitter), Facebook, Google Maps sans clé."
+msgid "Offered to visitors on the pages that embed them, no setup needed: YouTube, Dailymotion, X (Twitter), Facebook, Google Maps without a key."
+msgstr "Proposés au visiteur sur les pages qui en contiennent, sans réglage : YouTube, Dailymotion, X (Twitter), Facebook, Google Maps sans clé."
+
+#: functions/cookies.php
+msgid "Powered by Tarteaucitron. The services below are only loaded after the visitor consents, except the Google script in advanced consent mode (see below). The banner links to the privacy policy chosen in <a href=\"%s\">Settings › Privacy</a>, once that page is published."
+msgstr "Propulsé par Tarteaucitron. Les services ci-dessous ne sont chargés qu'après accord du visiteur, sauf le script de Google en mode de consentement avancé (voir plus bas). Le bandeau renvoie vers la politique de confidentialité choisie dans <a href=\"%s\">Réglages › Confidentialité</a>, une fois cette page publiée."
+
+#: functions/cookies.php
+msgid "Google consent mode"
+msgstr "Mode de consentement Google"
+
+#: functions/cookies.php
+msgid "Basic: nothing is requested from Google until the visitor accepts. Advanced: the Google Analytics script (and Google Ads) is loaded on every visit and sends signals without cookies while the visitor has not accepted or has refused; Google uses them to estimate conversions. Advanced mode contacts Google without consent: check that it suits your privacy policy. Google Tag Manager is only loaded after consent in both modes."
+msgstr "Basique : rien n'est demandé à Google tant que le visiteur n'a pas accepté. Avancé : le script de Google Analytics (et de Google Ads) est chargé à chaque visite et envoie des signaux sans cookie tant que le visiteur n'a pas accepté ou a refusé ; Google s'en sert pour estimer les conversions. Le mode avancé contacte Google sans accord : vérifiez qu'il convient à votre politique de confidentialité. Google Tag Manager n'est chargé qu'après accord, dans les deux modes."
+
+#: functions/cookies.php
+msgctxt "Google consent mode"
+msgid "Basic"
+msgstr "Basique"
+
+#: functions/cookies.php
+msgctxt "Google consent mode"
+msgid "Advanced"
+msgstr "Avancé"
+
+#: functions/cookies.php functions/campaigns.php
+msgid "Advanced mode: the Google script is loaded on every visit and sends signals without cookies until the visitor accepts."
+msgstr "Mode avancé : le script de Google est chargé à chaque visite et envoie des signaux sans cookie tant que le visiteur n'a pas accepté."
+
+#: functions/cookies.php functions/campaigns.php
+msgid "Basic mode: nothing is requested from Google until the visitor accepts."
+msgstr "Mode basique : rien n'est demandé à Google tant que le visiteur n'a pas accepté."
+
+#: functions/campaigns.php
+msgid "Change the mode"
+msgstr "Changer de mode"
 
 #: functions/cookies.php
 msgid "Banner preview"
@@ -2857,8 +2891,8 @@ msgid "Test a conversion"
 msgstr "Testez une conversion"
 
 #: functions/campaigns.php:447
-msgid "Send the contact form or click the phone number, then look for the event in Google Analytics › Reports › Realtime."
-msgstr "Envoyez le formulaire de contact ou cliquez sur le numéro de téléphone, puis cherchez l'événement dans Google Analytics › Rapports › Temps réel."
+msgid "Still in that private window, send the contact form or click the phone number, then look for the event in Google Analytics › Reports › Realtime. While you are logged in, Optimizr shows what it detected but does not count it."
+msgstr "Toujours dans cette fenêtre privée, envoyez le formulaire de contact ou cliquez sur le numéro de téléphone, puis cherchez l'événement dans Google Analytics › Rapports › Temps réel. Tant que vous êtes connecté, Optimizr affiche ce qu'il a reconnu mais ne le compte pas."
 
 #: functions/campaigns.php:448
 msgid "Mark the key events"
@@ -3440,8 +3474,8 @@ msgstr[0] "%1$s : aucune depuis %2$d jour"
 msgstr[1] "%1$s : aucune depuis %2$d jours"
 
 #: functions/tracking.php
-msgid "Usually about %s a day. Try it yourself to check that it still works."
-msgstr "D’habitude environ %s par jour. Essayez vous-même pour vérifier que cela fonctionne encore."
+msgid "Usually about %s a day. Try it yourself, in a private window, to check that it still works."
+msgstr "D’habitude environ %s par jour. Essayez vous-même, dans une fenêtre de navigation privée, pour vérifier que cela fonctionne encore."
 
 #: functions/tracking.php
 msgid "Many abandoned carts"
@@ -4421,8 +4455,8 @@ msgid "%1$s out of %2$s"
 msgstr "%1$s sur %2$s"
 
 #: functions/tracking.php
-msgid "Share of conversions from visitors who refused cookies: Google Analytics and Google Ads count the rest only."
-msgstr "Part des conversions de visiteurs qui ont refusé les cookies : Google Analytics et Google Ads ne comptent que le reste."
+msgid "Share of conversions from visitors who refused cookies or had not answered the banner: Google Analytics and Google Ads count the rest only."
+msgstr "Part des conversions de visiteurs qui ont refusé les cookies ou n'avaient pas répondu au bandeau : Google Analytics et Google Ads ne comptent que le reste."
 
 #: functions/tracking.php
 msgid "Tablet"
@@ -4663,3 +4697,21 @@ msgstr "Je veux recevoir la lettre du Club"
 #: functions/campaigns.php
 msgid "Text written next to the box, or a part of it, or the name of the field. Only needed if a ticked box is not recognized. You can also give the box, or its block, the CSS class optimizr-newsletter. Used by “Newsletter sign-up”."
 msgstr "Texte écrit à côté de la case, ou une partie de ce texte, ou nom du champ. Utile seulement si une case cochée n'est pas reconnue. Vous pouvez aussi donner à la case, ou à son bloc, la classe CSS optimizr-newsletter. Sert à « Inscription à la lettre d'information »."
+
+#. translators: %s: percentage
+#: functions/tracking.php
+msgid "%s of them had not answered the banner yet, the others had refused."
+msgstr "%s d'entre elles viennent de visiteurs qui n'avaient pas encore répondu au bandeau, les autres d'un refus."
+
+#: functions/conversions.php
+msgid "Optimizr: \"%s\" detected. Not counted or sent, because you are logged in. To test for real, open the site in a private window."
+msgstr "Optimizr : « %s » reconnu. Ni compté ni envoyé, parce que vous êtes connecté. Pour un vrai test, ouvrez le site dans une fenêtre de navigation privée."
+
+#. translators: 1: service name, 2: expected format, 3: what was typed
+#: functions/cookies.php
+msgid "%1$s: \"%3$s\" does not look like a valid identifier (expected format: %2$s). The previous value was kept."
+msgstr "%1$s : « %3$s » ne ressemble pas à un identifiant valide (forme attendue : %2$s). L'ancienne valeur a été gardée."
+
+#: functions/campaigns.php
+msgid "“Contact form sent” is ticked too: if that form leads to one of these pages, the same request is counted twice. Keep only one of the two for that form."
+msgstr "« Formulaire de contact envoyé » est coché aussi : si ce formulaire mène à l'une de ces pages, la même demande compte deux fois. Gardez un seul des deux pour ce formulaire."

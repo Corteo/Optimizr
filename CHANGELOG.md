@@ -4,6 +4,47 @@ Toutes les évolutions notables d'Optimizr sont consignées ici.
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et la numérotation suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
+## [7.36.0] - 2026-12-07
+
+### Ajouté
+- **Mode de consentement Google** (onglet Cookies › Services ; `functions/cookies.php`, `haptic_tac_google_consent_mode()`). Deux modes, pour Google Analytics 4 (et Google Ads avec Optimizr Pro) :
+  - **Basique**, par défaut sur un nouveau site : rien n'est demandé à Google tant que le visiteur n'a pas accepté, ni après un refus ;
+  - **Avancé** : le script de Google est chargé à chaque visite et envoie des signaux sans cookie tant que le visiteur n'a pas accepté. Google s'en sert pour estimer les conversions qu'il ne voit pas.
+- Filtre `haptic_tarteaucitron_embeds` : contenus intégrés proposés par le bandeau (voir ci-dessous).
+- **Aperçu pour le compte connecté** (`js/optimizr-conversions.js`, `haptic_conversions_is_tester()`). Quand un administrateur, un éditeur ou un auteur connecté déclenche une conversion sur le site, un message en bas de l'écran dit quelle action a été reconnue. Voir « Modifié » : cette conversion n'est plus comptée.
+- **Contrôle des identifiants dans l'onglet Cookies** (`haptic_cookie_service_clean()`, filtre `haptic_cookie_service_patterns`). Un identifiant Google Analytics (`G-…`), Google Tag Manager (`GTM-…`) et, avec Optimizr Pro, Google Ads (`AW-…`) ou pixel Meta (chiffres) mal formé n'est plus enregistré : un message le signale et l'ancienne valeur reste. Les espaces sont retirés et les minuscules corrigées. L'assistant Suivi des campagnes faisait déjà ce contrôle, pas l'onglet.
+- Filtres `haptic_conversions_count_logged_in`, `haptic_conversions_form_inputs` et `haptic_tarteaucitron_expire_days` (voir ci-dessous).
+- Test automatique `tests/cookies-consent.php` (40 vérifications).
+
+### Modifié
+- **Le plugin dit ce qu'il fait.** Jusqu'ici, le mode avancé était le seul comportement, alors que l'onglet Cookies annonçait « Les services ci-dessous ne sont chargés qu'après accord du visiteur » : à la première visite, avant tout choix, et après un refus, le navigateur demandait `googletagmanager.com/gtag/js`. Les textes de l'onglet Cookies et de l'assistant Suivi des campagnes décrivent maintenant le mode en service.
+- **Les sites dont le bandeau est déjà affiché gardent le mode avancé** : rien ne change pour eux à la mise à jour, mais le réglage est là pour passer en basique. Un site qui active le bandeau après cette version part en mode basique.
+- **YouTube, Dailymotion, X (Twitter), Facebook et Google Maps sans clé ne sont proposés que sur les pages qui en contiennent** (`haptic_tarteaucitron_embeds()`). Ces services étaient déclarés sur toutes les pages : un visiteur qui cliquait « Tout accepter » chargeait les scripts de Facebook (`connect.facebook.net/…/sdk.js`), de X (`platform.twitter.com/widgets.js`) et de YouTube (`youtube.com/player_api`) sur chaque page, même sans vidéo ni bouton. Le panneau de préférences du bandeau ne liste plus que les services réellement présents.
+- **Vos propres essais ne sont plus comptés.** Une conversion faite par un compte connecté qui peut modifier le site (administrateur, éditeur, auteur) n'est plus envoyée à Google Analytics, Google Tag Manager, Google Ads ni Meta, et n'entre plus dans l'onglet Suivi ; le serveur refuse aussi le signal. Un abonné ou un client WooCommerce connecté compte toujours. Pour tester : une fenêtre de navigation privée. Pour revenir au comportement d'avant : `add_filter('haptic_conversions_count_logged_in', '__return_true');`
+- **Une page de remerciement n'est comptée qu'à son arrivée**, plus quand le visiteur la recharge ou y revient par le bouton « Précédent » du navigateur. Dans l'assistant, un avertissement s'affiche quand « Formulaire de contact envoyé » et « Page de remerciement vue » sont cochés ensemble : si le formulaire mène à cette page, la même demande compte deux fois.
+- **Onglet Suivi : « refusé » et « pas encore répondu » sont distingués.** Le compteur note à part les conversions de visiteurs qui n'avaient pas encore répondu au bandeau (valeur 3 de la colonne `consent`), et la carte « Ce que Google ne voit pas » en donne la part. Les deux restent comptés comme invisibles pour Google. Les conversions déjà enregistrées gardent leur valeur 0, qui mélangeait les deux.
+- **Le choix du visiteur est gardé 6 mois au lieu de 12** (`haptic_tarteaucitron_expire_days()`), puis le bandeau revient. Les choix déjà faits gardent leur échéance. Pour une autre durée, en jours : filtre `haptic_tarteaucitron_expire_days`.
+- **Moins de données de formulaire dans la page.** L'évènement `optimizr:conversion` joignait toute la saisie du formulaire envoyé (`detail.inputs`). Il ne joint plus que les adresses e-mail, et seulement si les conversions améliorées d'Optimizr Pro sont activées (ou si le filtre `haptic_conversions_form_inputs` renvoie `true`). Rien de cette saisie n'a jamais été envoyé au site ni enregistré.
+
+### Corrigé
+- **Les conversions vues à l'ouverture d'une page n'arrivaient pas dans Google Analytics 4** (`js/optimizr-conversions.js`). Une commande WooCommerce, un début de commande, un ajout au panier par formulaire classique, une page de remerciement et une inscription annoncée par le serveur (case cochée à la commande, sous un commentaire, à la création d'un compte) sont envoyés dès que le script d'Optimizr s'exécute. Or `gtag()` n'existe qu'une fois le script de Google chargé par Tarteaucitron, après le chargement de la page : la conversion ne partait nulle part, et une commande, marquée comme envoyée, n'était jamais renvoyée. Ces conversions attendent maintenant `gtag()`, deux minutes au plus ; passé ce délai (visiteur qui refuse, bloqueur de publicité), elles sont abandonnées. Les conversions faites après le chargement (clic sur un numéro, formulaire envoyé) arrivaient déjà.
+- **Ces mêmes conversions n'atteignaient pas les scripts qui écoutent `optimizr:conversion`** (Optimizr Pro : Google Ads et Meta). L'évènement était émis pendant la lecture de la page, avant que les scripts placés après celui d'Optimizr n'écoutent. Il est maintenant émis une fois la page lue.
+- **Onglet Suivi : ces conversions étaient toujours comptées « sans accord »**, même pour un visiteur qui avait accepté les cookies, parce que le bandeau n'avait pas encore lu son choix. Le signal du compteur attend que Tarteaucitron ait traité ses services (8 secondes au plus), et part de toute façon si le visiteur quitte la page avant. La carte « conversions que Google ne voit pas » était donc surestimée pour les commandes et les pages de remerciement ; les comptes déjà enregistrés ne sont pas corrigés.
+
+### À savoir
+- **Mode basique et mesure** : sans accord, Google ne reçoit plus rien, donc ne modélise plus les conversions des visiteurs qui refusent. L'onglet Suivi continue de les compter, sans cookie.
+- **Thème qui pilote des lecteurs YouTube par l'API** (`YT.Player`) : le service `youtubeapi` de Tarteaucitron n'a pas de balise à reconnaître et n'est plus déclaré. Pour le garder : `add_filter('haptic_tarteaucitron_embeds', function ($embeds) { $embeds['youtubeapi'] = true; return $embeds; });`
+- Un contenu intégré ajouté à la page après son chargement (par un script) n'est pas vu : le même filtre, avec `true`, déclare son service sur toutes les pages.
+- Google Tag Manager n'est pas concerné par le mode : il n'est chargé qu'après l'accord, comme avant.
+- Vérifié dans Chromium (Playwright) avec un bouchon à la place des serveurs tiers : en mode basique, aucun appel à Google sans choix ni après un refus, et les conversions en attente partent si le visiteur accepte ensuite sur la même page ; en mode avancé, comportement d'avant ; une page sans vidéo ne déclare plus YouTube, une page avec `.youtube_player` le déclare. Pas encore vérifié sur un vrai site.
+- Google Tag Manager : la conversion est déposée dans le `dataLayer` même s'il n'existe pas encore, Tag Manager lisant toute sa file à son chargement.
+- Conversions : vérifié dans Chromium (Playwright) avec les fichiers du plugin et un bouchon à la place des serveurs de Google et de Meta, pour un visiteur qui accepte, qui refuse et qui n'a pas encore répondu. Pas encore vérifié sur un vrai site avec un compte Google Analytics.
+- Optimizr Pro 1.34.5 applique la même attente à Google Ads et à Meta.
+- **Un script tiers qui lisait `detail.inputs`** de l'évènement `optimizr:conversion` pour autre chose que l'adresse e-mail ne reçoit plus ces champs : le filtre `haptic_conversions_form_inputs` rétablit les adresses e-mail, pas les autres champs.
+- **Durée de 6 mois** : retenue comme la bonne pratique citée par la CNIL. À faire confirmer : la recommandation n'a pas été relue pour cette version.
+- Les commandes WooCommerce restent comptées quand l'acheteur arrive sur la page de confirmation, et un remboursement ne retire rien : ce point n'est pas traité ici.
+- Ajustements vérifiés dans Chromium (Playwright) avec un bouchon à la place des serveurs tiers : compte connecté (message affiché, rien d'envoyé), page de remerciement rechargée (pas recomptée), valeurs 1, 0 et 3 du consentement. L'écran de l'onglet Cookies et la carte de l'onglet Suivi n'ont pas été vus dans un vrai WordPress.
+
 ## [7.35.0] - 2026-12-06
 
 ### Ajouté

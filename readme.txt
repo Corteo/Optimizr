@@ -4,7 +4,7 @@ Tags: seo, cookies, gdpr, security, cache
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 7.35.0
+Stable tag: 7.36.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -22,7 +22,7 @@ An "Optimizr" menu in the admin bar, on the site and in the dashboard, opens the
 * Google Tag Manager, loaded only after the visitor's consent.
 * Google Analytics 4 with Google Consent Mode v2: until the visitor accepts, the Google tag runs with every consent type denied and sets no cookie.
 * Campaign tracking wizard: conversions (contact form, newsletter sign-up, thank-you page, phone, email, WhatsApp, booking, directions, marked button, download, Google review and social clicks, WooCommerce cart, checkout and purchase) sent to Google Analytics 4 and Google Tag Manager.
-* YouTube, Dailymotion, X, Facebook and Google Maps embeds always offered in the consent panel.
+* YouTube, Dailymotion, X, Facebook and Google Maps embeds offered in the consent panel on the pages that contain them.
 
 = SEO =
 
@@ -101,6 +101,15 @@ You choose when deactivating the plugin, or in the Tools tab. By default, settin
 When you turn it on, Optimizr writes wp-content/advanced-cache.php, adds define('WP_CACHE', true); to wp-config.php and stores pages in wp-content/cache/optimizr. The browser cache rules go into a "# BEGIN Optimizr Cache" block of .htaccess. All of this is removed when you turn the feature, the module or the plugin off. If another cache plugin is active, the page cache stays off.
 
 == Changelog ==
+
+= 7.36.0 =
+* Cookies: new "Google consent mode" setting (Cookies tab). Basic, the default for new sites: nothing is requested from Google until the visitor accepts. Advanced: the Google script is loaded on every visit and sends signals without cookies until the visitor accepts. Sites that already show the banner keep the advanced mode they had; the texts of the plugin now describe it accurately.
+* Cookies: YouTube, Dailymotion, X (Twitter), Facebook and Google Maps are now only offered on the pages that embed them. Before, "Accept all" loaded the Facebook, X and YouTube scripts on every page.
+* Fixed, conversion tracking: conversions seen while the page loads (WooCommerce order, checkout started, add to cart from a classic form, thank-you page, sign-up box ticked at checkout) now reach Google Analytics 4. They were sent before the Google script was loaded, so they were lost. With Optimizr Pro, they now also reach Google Ads and Meta. In the Tracking tab, these conversions are no longer counted as "without consent" for visitors who accepted cookies.
+* Conversion tracking: your own tests are no longer counted. When you are logged in as an administrator, editor or author, a message shows which conversion was detected, and nothing is sent or counted. Use a private window to test for real.
+* Conversion tracking: a thank-you page is counted when the visitor arrives on it, no longer when it is reloaded. The Tracking tab now tells apart visitors who refused cookies and visitors who had not answered the banner yet.
+* Cookies: identifiers typed in the Cookies tab (Google Analytics, Google Tag Manager) are checked; a malformed one is not saved. The visitor's choice is now kept 6 months instead of 12.
+* Privacy: the optimizr:conversion browser event no longer carries the fields typed in a form, except email addresses when Optimizr Pro enhanced conversions are on.
 
 = 7.35.0 =
 * Conversion tracking: a newsletter sign-up is now also counted when the visitor ticks a sign-up box ("I want to receive the newsletter") in a contact form (Contact Form 7, WPForms, Gravity Forms, Fluent Forms, Elementor Pro, Ninja Forms, Formidable), at WooCommerce checkout, under a comment or when creating a WooCommerce account. Works with most emailing plugins (Mailchimp for WordPress, MailPoet, Brevo, Mailjet, Kit, ActiveCampaign, Klaviyo, Omnisend, MailerLite, Newsletter...). Never counted when the box is left unticked. A box with unusual wording can be named in the campaign tracking wizard (its text or field name), or given the CSS class optimizr-newsletter.
