@@ -494,6 +494,9 @@ function haptic_campaigns_step_conversions()
             <span class="ob-field__label"><?php esc_html_e('Thank-you pages', 'optimizr'); ?> <span class="ob-field__opt"><?php esc_html_e('one per line', 'optimizr'); ?></span></span>
             <textarea name="haptic_conversions_thankyou" rows="2" spellcheck="false" placeholder="/merci" data-summary-value="<?php esc_attr_e('Thank-you pages', 'optimizr'); ?>"><?php echo esc_textarea(implode("\n", $settings['thankyou'])); ?></textarea>
             <?php haptic_campaigns_help(__('Address or path of the page shown after the request. Used by “Thank-you page viewed”.', 'optimizr')); ?>
+            <?php if (!empty($settings['actions']['form']) && !empty($settings['actions']['thankyou'])) : ?>
+                <?php haptic_campaigns_help(__('“Contact form sent” is ticked too: if that form leads to one of these pages, the same request is counted twice. Keep only one of the two for that form.', 'optimizr')); ?>
+            <?php endif; ?>
         </label>
         <label class="ob-field ob-field--wide">
             <span class="ob-field__label"><?php esc_html_e('Your newsletter checkboxes', 'optimizr'); ?> <span class="ob-field__opt"><?php esc_html_e('optional, one per line', 'optimizr'); ?></span></span>
@@ -550,7 +553,7 @@ function haptic_campaigns_render_done()
 
     $checks = apply_filters('haptic_campaigns_checks', [
         [__('Check the tags', 'optimizr'), __('Open the site in a private window, accept the cookies, then check with Google Tag Assistant that your tags fire.', 'optimizr'), 'https://tagassistant.google.com/'],
-        [__('Test a conversion', 'optimizr'), __('Send the contact form or click the phone number, then look for the event in Google Analytics › Reports › Realtime.', 'optimizr'), 'https://analytics.google.com/'],
+        [__('Test a conversion', 'optimizr'), __('Still in that private window, send the contact form or click the phone number, then look for the event in Google Analytics › Reports › Realtime. While you are logged in, Optimizr shows what it detected but does not count it.', 'optimizr'), 'https://analytics.google.com/'],
         [__('Mark the key events', 'optimizr'), __('In Google Analytics › Admin › Events, mark generate_lead, sign_up and the click events you track as key events (they show up after the first conversion).', 'optimizr'), ''],
         [__('Link Google Analytics and Google Ads', 'optimizr'), __('Google Analytics › Admin › Product links › Google Ads, then import the key events as conversions in Google Ads.', 'optimizr'), ''],
     ]);

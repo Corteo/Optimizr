@@ -137,6 +137,61 @@ function haptic_contrast_ratio($a, $b)
     return (max($la, $lb) + 0.05) / (min($la, $lb) + 0.05);
 }
 
+/**
+ * Forme attendue des identifiants de services (7.36.0) : service => [champ => expression]. Un identifiant mal recopié
+ * (espace, lettre en trop, mauvais compte) laissait le service allumé sans qu'aucune mesure ne parte.
+ * Filtre haptic_cookie_service_patterns pour en ajouter ou en retirer.
+ */
+function haptic_cookie_service_patterns()
+{
+    return (array) apply_filters('haptic_cookie_service_patterns', [
+        'google_analytics' => ['ID' => '/^G-[A-Z0-9]{4,}$/'],
+        'google_tags'      => ['ID' => '/^GTM-[A-Z0-9]{4,}$/'],
+        'google_ads'       => ['ID' => '/^AW-[0-9]{6,}$/'],
+        'facebook_pixel'   => ['Pixel ID' => '/^[0-9]{10,20}$/'],
+    ]);
+}
+
+/**
+ * Nettoie les réglages d'un service avant enregistrement. Les identifiants Google sont remis en majuscules ; un
+ * identifiant qui n'a pas la forme attendue est remplacé par l'ancienne valeur. Un champ vidé reste vide.
+ *
+ * @return array [réglages nettoyés, [champ => saisie refusée]]
+ */
+function haptic_cookie_service_clean($service_key, $value, $old = [])
+{
+    $clean   = is_array($value) ? array_map('sanitize_text_field', $value) : [];
+    $old     = is_array($old) ? $old : [];
+    $invalid = [];
+    $patterns = haptic_cookie_service_patterns();
+    foreach ($patterns[$service_key] ?? [] as $field => $pattern) {
+        if (!isset($clean[$field]) || $clean[$field] === '') {
+            continue;
+        }
+        $id = preg_replace('/\s+/', '', $clean[$field]);
+        if (preg_match($pattern, strtoupper($id))) {
+            $clean[$field] = strtoupper($id);
+        } else {
+            $invalid[$field] = $clean[$field];
+            $clean[$field]   = isset($old[$field]) ? (string) $old[$field] : '';
+        }
+    }
+
+    return [$clean, $invalid];
+}
+
+/**
+ * Durée, en jours, pendant laquelle le choix du visiteur est gardé avant que le bandeau ne revienne : 182 jours
+ * (6 mois, retenus comme la bonne pratique citée par la CNIL, à confirmer) depuis la 7.36.0, contre 365 auparavant. Les choix déjà enregistrés
+ * gardent leur échéance. Filtre haptic_tarteaucitron_expire_days (1 à 364 ; autre valeur : 365 jours, comme avant).
+ */
+function haptic_tarteaucitron_expire_days()
+{
+    $days = (int) apply_filters('haptic_tarteaucitron_expire_days', 182);
+
+    return $days >= 1 && $days < 365 ? $days : 0;
+}
+
 function haptic_options_register_cookie_settings()
 {
     $group = haptic_settings_group('cookies');
@@ -164,8 +219,23 @@ function haptic_options_register_cookie_settings()
     foreach (haptic_cookie_services() as $category) {
         foreach (array_keys($category['services']) as $service_key) {
             register_setting($group, "haptic_option_service_{$service_key}", [
-                'sanitize_callback' => function ($value) {
-                    return is_array($value) ? array_map('sanitize_text_field', $value) : [];
+                'sanitize_callback' => function ($value) use ($service_key, $category) {
+                    $option = "haptic_option_service_{$service_key}";
+                    list($clean, $invalid) = haptic_cookie_service_clean($service_key, $value, get_option($option, []));
+                    // WordPress peut appeler ce filtre deux fois pour une option neuve : un seul message par service
+                    static $warned = [];
+                    if ($invalid && empty($warned[$service_key])) {
+                        $warned[$service_key] = true;
+                        add_settings_error($option, 'invalid_id', sprintf(
+                            /* translators: 1: service name, 2: expected format, 3: what was typed */
+                            __('%1$s: "%3$s" does not look like a valid identifier (expected format: %2$s). The previous value was kept.', 'optimizr'),
+                            $category['services'][$service_key]['name'],
+                            implode(', ', array_intersect_key($category['services'][$service_key]['fields'] ?? [], array_flip(array_keys($invalid)))),
+                            implode(', ', $invalid)
+                        ));
+                    }
+
+                    return $clean;
                 },
             ]);
         }
@@ -451,6 +521,11 @@ add_action('haptic_before_enqueue_scripts', function () {
 
     $assets = dirname(plugin_dir_url(__FILE__));
     wp_enqueue_script('optimizr-tarteaucitron', $assets . '/assets/tarteaucitron/tarteaucitron.min.js', [], '1.21.0', true);
+    // Avant la librairie : durée de conservation du choix (elle la lit quand elle écrit son cookie)
+    $days = haptic_tarteaucitron_expire_days();
+    if ($days) {
+        wp_add_inline_script('optimizr-tarteaucitron', 'var tarteaucitronForceExpire = ' . $days . ';', 'before');
+    }
     // Imprimé juste après la librairie : tarteaucitron.init() en a besoin
     wp_add_inline_script('optimizr-tarteaucitron', haptic_tarteaucitron_inline_script());
 

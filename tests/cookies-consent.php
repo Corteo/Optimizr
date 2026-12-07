@@ -10,7 +10,10 @@
  * - une valeur inconnue du réglage vaut « basique » ;
  * - les contenus intégrés (YouTube, Facebook, X…) ne sont plus déclarés d'office : chacun l'est seulement si la page
  *   contient sa balise, sauf demande du filtre haptic_tarteaucitron_embeds (true : partout, false : jamais) ;
- * - les six services du Google Consent Mode restent déclarés, après les services réglés dans l'onglet Cookies.
+ * - les six services du Google Consent Mode restent déclarés, après les services réglés dans l'onglet Cookies ;
+ * - un identifiant mal formé (Google Analytics, Tag Manager, Google Ads, pixel Meta) n'est pas enregistré : l'ancien
+ *   reste en place ; un identifiant en minuscules ou entouré d'espaces est corrigé ; un champ vidé reste vide ;
+ * - le choix du visiteur est gardé 182 jours, réglable par le filtre haptic_tarteaucitron_expire_days.
  *
  * Usage : php tests/cookies-consent.php   (lancé par bin/run-tests.sh et par l'intégration continue)
  */
@@ -22,6 +25,7 @@ define('HAPTIC_OPTIMIZR_VERSION', '0.0.0');
 
 $GLOBALS['test_options'] = [];
 $GLOBALS['test_embeds'] = null;
+$GLOBALS['test_expire'] = null;
 
 function add_action($hook, $callback, $priority = 10, $args = 1)
 {
@@ -33,6 +37,9 @@ function add_filter($hook, $callback, $priority = 10, $args = 1)
 
 function apply_filters($hook, $value)
 {
+    if ($hook === 'haptic_tarteaucitron_expire_days' && $GLOBALS['test_expire'] !== null) {
+        return $GLOBALS['test_expire'];
+    }
     return $hook === 'haptic_tarteaucitron_embeds' && $GLOBALS['test_embeds'] !== null ? $GLOBALS['test_embeds'] : $value;
 }
 
@@ -59,6 +66,11 @@ function esc_url_raw($url)
 function sanitize_key($key)
 {
     return preg_replace('/[^a-z0-9_\-]/', '', strtolower((string) $key));
+}
+
+function sanitize_text_field($text)
+{
+    return trim(preg_replace('/\s+/', ' ', strip_tags((string) $text)));
 }
 
 function wp_json_encode($value, $flags = 0)
@@ -154,6 +166,31 @@ test_same([], test_embeds($js), 'filtre vide : aucun contenu intégré');
 test_same(array_merge(['gtag', 'googletagmanager'], $gcm), test_jobs($js), 'filtre vide : les autres services sont inchangés');
 $GLOBALS['test_embeds'] = ['youtube' => '</script><script>alert(1)'];
 test_same(false, strpos(haptic_tarteaucitron_inline_script(), '</script>'), 'un sélecteur ne peut pas fermer la balise du script');
+
+/* ---------- Identifiants des services ---------- */
+
+test_same([['ID' => 'G-AB12CD34EF'], []], haptic_cookie_service_clean('google_analytics', ['ID' => ' g-ab12cd34ef '], []), 'identifiant Google Analytics corrigé (espaces, minuscules)');
+test_same([['ID' => 'G-OLD12345'], ['ID' => 'UA-12345-1']], haptic_cookie_service_clean('google_analytics', ['ID' => 'UA-12345-1'], ['ID' => 'G-OLD12345']), 'ancien identifiant Universal Analytics refusé : l\'ancienne valeur reste');
+test_same([['ID' => ''], ['ID' => 'GTM']], haptic_cookie_service_clean('google_tags', ['ID' => 'GTM'], []), 'identifiant incomplet refusé, rien à garder');
+test_same([['ID' => ''], []], haptic_cookie_service_clean('google_tags', ['ID' => ''], ['ID' => 'GTM-AB12CD3']), 'un champ vidé reste vide');
+test_same([['ID' => 'GTM-AB12CD3'], []], haptic_cookie_service_clean('google_tags', ['ID' => 'GTM-AB12CD3'], []), 'identifiant Tag Manager accepté');
+test_same([['ID' => 'AW-123456789'], []], haptic_cookie_service_clean('google_ads', ['ID' => 'aw-123456789'], []), 'identifiant Google Ads accepté');
+test_same([['ID' => ''], ['ID' => 'AW-123456789/AbCd']], haptic_cookie_service_clean('google_ads', ['ID' => 'AW-123456789/AbCd'], []), 'identifiant Google Ads suivi du libellé de conversion refusé');
+test_same([['Pixel ID' => '1234567890123456'], []], haptic_cookie_service_clean('facebook_pixel', ['Pixel ID' => '1234567890123456'], []), 'pixel Meta accepté');
+test_same([['Pixel ID' => ''], ['Pixel ID' => 'fbq-123']], haptic_cookie_service_clean('facebook_pixel', ['Pixel ID' => 'fbq-123'], []), 'pixel Meta mal formé refusé');
+test_same([['ID' => 'ce que je veux'], []], haptic_cookie_service_clean('clarity', ['ID' => 'ce que je veux'], []), 'un service sans forme connue n\'est pas contrôlé');
+test_same([[], []], haptic_cookie_service_clean('google_analytics', 'texte', []), 'une valeur qui n\'est pas une liste est vidée');
+
+/* ---------- Durée de conservation du choix ---------- */
+
+test_same(182, haptic_tarteaucitron_expire_days(), 'le choix du visiteur est gardé 6 mois');
+$GLOBALS['test_expire'] = 90;
+test_same(90, haptic_tarteaucitron_expire_days(), 'durée réglable par le filtre');
+foreach ([0, 365, 400, -3, 'abc'] as $value) {
+    $GLOBALS['test_expire'] = $value;
+    test_same(0, haptic_tarteaucitron_expire_days(), 'durée hors limites : réglage de Tarteaucitron conservé (' . var_export($value, true) . ')');
+}
+$GLOBALS['test_expire'] = null;
 
 if ($GLOBALS['test_failed']) {
     echo 'cookies-consent : ' . $GLOBALS['test_failed'] . ' échec(s) sur ' . $GLOBALS['test_count'] . " vérifications.\n";

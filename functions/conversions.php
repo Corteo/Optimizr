@@ -71,6 +71,20 @@ function haptic_conversions_enabled_actions()
     return array_values(array_intersect($actions, array_keys(haptic_conversion_events())));
 }
 
+/**
+ * Le visiteur est-il un compte connecté qui peut modifier le site (auteur, éditeur, administrateur) ? Ses conversions
+ * ne sont ni comptées ni envoyées à Google ou Meta (7.36.0) : ses essais fausseraient les chiffres. Le script lui
+ * montre à la place ce qu'il a reconnu. Un abonné ou un client connecté compte comme un visiteur.
+ * Filtre haptic_conversions_count_logged_in : renvoyer true pour compter aussi ces comptes.
+ */
+function haptic_conversions_is_tester()
+{
+    if (!function_exists('is_user_logged_in') || !is_user_logged_in() || !current_user_can('edit_posts')) {
+        return false;
+    }
+    return !apply_filters('haptic_conversions_count_logged_in', false);
+}
+
 function haptic_conversions_front_config()
 {
     $settings = haptic_conversions_settings();
@@ -99,6 +113,16 @@ function haptic_conversions_front_config()
         $signup = haptic_newsletter_optin_pending();
         if ($signup) {
             $config['signup'] = $signup;
+        }
+    }
+    // Adresses e-mail saisies dans un formulaire : jointes à la conversion seulement si quelqu'un s'en sert
+    // (conversions améliorées d'Optimizr Pro, ou filtre haptic_conversions_form_inputs). Le reste de la saisie ne l'est jamais.
+    $config['inputs'] = (bool) apply_filters('haptic_conversions_form_inputs', function_exists('haptic_pro_campaigns_settings') && !empty(haptic_pro_campaigns_settings()['enhanced']));
+    if (haptic_conversions_is_tester()) {
+        // Texte montré à la place de l'envoi : « %s » reçoit le nom de l'action reconnue
+        $config['preview'] = ['message' => __('Optimizr: "%s" detected. Not counted or sent, because you are logged in. To test for real, open the site in a private window.', 'optimizr')];
+        foreach (haptic_conversion_actions() as $key => $action) {
+            $config['preview'][$key] = $action[0];
         }
     }
     $woo = haptic_conversions_woo_config($actions);
@@ -298,6 +322,10 @@ function haptic_conversion_seen()
     if (!get_option('haptic_option_enable_tarteaucitron') || !in_array($action, haptic_conversions_enabled_actions(), true)) {
         wp_die('', '', ['response' => 400]);
     }
+    // Compte connecté qui peut modifier le site : ses essais ne sont pas comptés (le script ne les envoie pas non plus)
+    if (haptic_conversions_is_tester()) {
+        wp_die('', '', ['response' => 204]);
+    }
     if (haptic_tracking_throttled()) {
         wp_die('', '', ['response' => 429]);
     }
@@ -324,7 +352,7 @@ function haptic_conversion_seen()
         $order->save_meta_data();
         $value = (float) $order->get_subtotal() - (float) $order->get_discount_total();
     }
-    haptic_tracking_record($action, $page, $consent > 2 ? 2 : $consent, $value, $detail);
+    haptic_tracking_record($action, $page, $consent > 3 ? 2 : $consent, $value, $detail);
 
     $seen = get_option('haptic_conversions_seen');
     $seen = is_array($seen) ? $seen : [];

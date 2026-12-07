@@ -81,6 +81,13 @@
         last[action] = now;
 
         params = params || {};
+
+        // Compte connecté qui peut modifier le site (7.36.0) : la conversion est montrée, pas comptée ni envoyée
+        if (config.preview) {
+            notice(action);
+            return;
+        }
+
         // Google Analytics / Google Ads : gtag() n'existe qu'une fois le script de Google chargé par Tarteaucitron,
         // après le chargement de la page. Une conversion vue avant (commande, page de remerciement) l'attend.
         if (config.gtag) {
@@ -100,6 +107,9 @@
         if (extra) {
             Object.keys(extra).forEach(function (key) { detail[key] = extra[key]; });
         }
+        // Champs du formulaire (7.36.0) : seules les adresses e-mail accompagnent la conversion, et seulement si
+        // quelqu'un s'en sert (conversions améliorées d'Optimizr Pro). Le reste de la saisie ne quitte pas le formulaire.
+        if (detail.inputs) detail.inputs = config.inputs ? emailsOnly(detail.inputs) : [];
         // Une conversion vue pendant la lecture de la page est annoncée une fois la page lue : les scripts placés
         // après celui-ci (Optimizr Pro) n'écoutent pas encore
         onReady(function () {
@@ -186,11 +196,37 @@
         return true;
     }
 
-    // 1 : Google Analytics ou Tag Manager accepté ; 0 : refusé ou pas encore choisi ; 2 : aucun outil de mesure
+    function emailsOnly(inputs) {
+        return (inputs || []).filter(function (field) {
+            return field && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(field.value || '').trim());
+        });
+    }
+
+    // Message affiché à un compte connecté : la conversion est reconnue, mais ses essais ne faussent pas les chiffres
+    function notice(action) {
+        var text = (config.preview && config.preview[action]) || action;
+        var box = document.getElementById('optimizr-conversion-notice');
+        if (!box) {
+            box = document.createElement('div');
+            box.id = 'optimizr-conversion-notice';
+            box.setAttribute('role', 'status');
+            box.style.cssText = 'position:fixed;left:16px;bottom:16px;z-index:999999;max-width:340px;padding:12px 14px;border-radius:8px;'
+                + 'background:#1e1e1e;color:#fff;font:14px/1.45 system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.25)';
+            (document.body || document.documentElement).appendChild(box);
+        }
+        box.textContent = (config.preview.message || '').replace('%s', text);
+        box.style.display = 'block';
+        clearTimeout(notice.timer);
+        notice.timer = setTimeout(function () { box.style.display = 'none'; }, 8000);
+    }
+
+    // 1 : Google Analytics ou Tag Manager accepté ; 0 : refusé ; 3 : pas encore répondu au bandeau (7.36.0) ;
+    // 2 : aucun outil de mesure
     function consentState() {
         if (!config.gtag && !config.gtm) return '2';
         var state = window.tarteaucitron && window.tarteaucitron.state ? window.tarteaucitron.state : {};
-        return (config.gtag && state.gtag === true) || (config.gtm && state.googletagmanager === true) ? '1' : '0';
+        if ((config.gtag && state.gtag === true) || (config.gtm && state.googletagmanager === true)) return '1';
+        return (config.gtag && state.gtag === false) || (config.gtm && state.googletagmanager === false) ? '0' : '3';
     }
 
     // API publique : formulaires d'autres extensions, boutons du thème
@@ -278,7 +314,9 @@
     if (enabled.thankyou && config.thankyou && config.thankyou.length) {
         var here = '/' + window.location.pathname.toLowerCase().replace(/^\/+|\/+$/g, '');
         try { here = decodeURI(here); } catch (e) { /* chemin tel quel */ }
-        if (config.thankyou.indexOf(here) > -1) track('thankyou', { page_path: here });
+        // Page rechargée ou retrouvée par « Précédent » : le contact a déjà été compté à son premier affichage (7.36.0)
+        var arrival = window.performance && performance.getEntriesByType ? (performance.getEntriesByType('navigation')[0] || {}).type : '';
+        if (config.thankyou.indexOf(here) > -1 && arrival !== 'reload' && arrival !== 'back_forward') track('thankyou', { page_path: here });
     }
 
     /*

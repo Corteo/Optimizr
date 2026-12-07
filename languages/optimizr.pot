@@ -2888,7 +2888,7 @@ msgid "Test a conversion"
 msgstr ""
 
 #: functions/campaigns.php:447
-msgid "Send the contact form or click the phone number, then look for the event in Google Analytics › Reports › Realtime."
+msgid "Still in that private window, send the contact form or click the phone number, then look for the event in Google Analytics › Reports › Realtime. While you are logged in, Optimizr shows what it detected but does not count it."
 msgstr ""
 
 #: functions/campaigns.php:448
@@ -3470,7 +3470,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: functions/tracking.php
-msgid "Usually about %s a day. Try it yourself to check that it still works."
+msgid "Usually about %s a day. Try it yourself, in a private window, to check that it still works."
 msgstr ""
 
 #: functions/tracking.php
@@ -4443,7 +4443,7 @@ msgid "%1$s out of %2$s"
 msgstr ""
 
 #: functions/tracking.php
-msgid "Share of conversions from visitors who refused cookies: Google Analytics and Google Ads count the rest only."
+msgid "Share of conversions from visitors who refused cookies or had not answered the banner: Google Analytics and Google Ads count the rest only."
 msgstr ""
 
 #: functions/tracking.php
@@ -4684,4 +4684,22 @@ msgstr ""
 
 #: functions/campaigns.php
 msgid "Text written next to the box, or a part of it, or the name of the field. Only needed if a ticked box is not recognized. You can also give the box, or its block, the CSS class optimizr-newsletter. Used by “Newsletter sign-up”."
+msgstr ""
+
+#. translators: %s: percentage
+#: functions/tracking.php
+msgid "%s of them had not answered the banner yet, the others had refused."
+msgstr ""
+
+#: functions/conversions.php
+msgid "Optimizr: \"%s\" detected. Not counted or sent, because you are logged in. To test for real, open the site in a private window."
+msgstr ""
+
+#. translators: 1: service name, 2: expected format, 3: what was typed
+#: functions/cookies.php
+msgid "%1$s: \"%3$s\" does not look like a valid identifier (expected format: %2$s). The previous value was kept."
+msgstr ""
+
+#: functions/campaigns.php
+msgid "“Contact form sent” is ticked too: if that form leads to one of these pages, the same request is counted twice. Keep only one of the two for that form."
 msgstr ""

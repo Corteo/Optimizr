@@ -152,7 +152,8 @@ function haptic_tracking_clean_element($raw)
  *
  * @param string     $action  clé de haptic_conversion_events()
  * @param string     $page    chemin de la page (sans domaine ni paramètres)
- * @param int        $consent 1 : mesure d'audience acceptée ; 0 : refusée ou pas encore choisie ; 2 : aucun outil de mesure
+ * @param int        $consent 1 : mesure d'audience acceptée ; 0 : refusée (ou, avant la 7.36.0, pas encore choisie) ;
+ *                            3 : pas encore répondu au bandeau (7.36.0) ; 2 : aucun outil de mesure
  * @param float      $value   montant (commande WooCommerce)
  * @param array      $detail  'device' (0 à 3, voir haptic_tracking_devices()) et 'element' (libellé de l'élément utilisé)
  */
@@ -426,13 +427,17 @@ function haptic_tracking_daily($start, $end, $page = '', $device = 0)
     $data = [];
     foreach ((array) $rows as $row) {
         $cell = &$data[$row['action']][$row['day']];
-        $cell = $cell ?? ['hits' => 0, 'seen' => 0, 'hidden' => 0, 'value' => 0.0];
+        $cell = $cell ?? ['hits' => 0, 'seen' => 0, 'hidden' => 0, 'pending' => 0, 'value' => 0.0];
         $cell['hits'] += (int) $row['hits'];
         $cell['value'] += (float) $row['value'];
         if ((int) $row['consent'] === 1) {
             $cell['seen'] += (int) $row['hits'];
-        } elseif ((int) $row['consent'] === 0) {
+        } elseif (in_array((int) $row['consent'], [0, 3], true)) {
+            // Refusé (0) ou pas encore répondu au bandeau (3, noté depuis la 7.36.0) : Google ne les voit pas
             $cell['hidden'] += (int) $row['hits'];
+            if ((int) $row['consent'] === 3) {
+                $cell['pending'] += (int) $row['hits'];
+            }
         }
         unset($cell);
     }
@@ -474,7 +479,7 @@ function haptic_tracking_page_rows($start, $end, array $view = [])
         $page['total'] += $hits;
         if ((int) $row['consent'] === 1) {
             $page['seen'] += $hits;
-        } elseif ((int) $row['consent'] === 0) {
+        } elseif (in_array((int) $row['consent'], [0, 3], true)) {
             $page['hidden'] += $hits;
         }
         unset($page);
@@ -1061,7 +1066,7 @@ function haptic_tracking_report($days, array $view = [])
     $report = [
         'days' => $days, 'current' => $current, 'data' => $data, 'view' => $view, 'filtered' => $filtered, 'since' => $since,
         'total' => 0, 'previous' => 0, 'groups' => array_fill_keys(array_keys(haptic_tracking_groups()), 0),
-        'seen' => 0, 'hidden' => 0, 'revenue' => 0.0, 'orders' => 0, 'rows' => [],
+        'seen' => 0, 'hidden' => 0, 'pending' => 0, 'revenue' => 0.0, 'orders' => 0, 'rows' => [],
     ];
     foreach ($actions as $key => $action) {
         $by_day = $data[$key] ?? [];
@@ -1097,6 +1102,7 @@ function haptic_tracking_report($days, array $view = [])
         $report['previous'] += $before;
         $report['seen'] += haptic_tracking_sum($by_day, $current, 'seen');
         $report['hidden'] += haptic_tracking_sum($by_day, $current, 'hidden');
+        $report['pending'] += haptic_tracking_sum($by_day, $current, 'pending');
     }
     // Pages : les premières pour la liste, et pour chacune son total, l'accord des visiteurs et la période précédente
     $page_rows = haptic_tracking_page_rows($current[0], end($current), $view);
@@ -1176,7 +1182,7 @@ function haptic_tracking_alerts(array $report, array $history)
                 $gap
             ), sprintf(
                 /* translators: %s: usual number per day, e.g. "1.5" */
-                __('Usually about %s a day. Try it yourself to check that it still works.', 'optimizr'),
+                __('Usually about %s a day. Try it yourself, in a private window, to check that it still works.', 'optimizr'),
                 number_format_i18n($average, $average < 1 ? 1 : 0)
             ), ''];
         }
@@ -2473,7 +2479,16 @@ function haptic_render_tracking_hidden(array $report, array $groups, $measured)
             <?php endforeach; ?>
         </div>
         <div class="optimizr-card__foot">
-            <span><?php esc_html_e('Share of conversions from visitors who refused cookies: Google Analytics and Google Ads count the rest only.', 'optimizr'); ?></span>
+            <span><?php
+                esc_html_e('Share of conversions from visitors who refused cookies or had not answered the banner: Google Analytics and Google Ads count the rest only.', 'optimizr');
+                if ($report['hidden'] > 0 && $report['pending'] > 0) {
+                    echo ' ' . esc_html(sprintf(
+                        /* translators: %s: percentage */
+                        __('%s of them had not answered the banner yet, the others had refused.', 'optimizr'),
+                        number_format_i18n($report['pending'] / $report['hidden'] * 100) . ' %'
+                    ));
+                }
+            ?></span>
         </div>
     </section>
     <?php
