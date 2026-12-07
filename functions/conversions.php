@@ -120,6 +120,7 @@ function haptic_conversions_front_config()
     $config['inputs'] = (bool) apply_filters('haptic_conversions_form_inputs', function_exists('haptic_pro_campaigns_settings') && !empty(haptic_pro_campaigns_settings()['enhanced']));
     if (haptic_conversions_is_tester()) {
         // Texte montré à la place de l'envoi : « %s » reçoit le nom de l'action reconnue
+        /* translators: %s: name of the detected action, for example "Phone number clicked" */
         $config['preview'] = ['message' => __('Optimizr: "%s" detected. Not counted or sent, because you are logged in. To test for real, open the site in a private window.', 'optimizr')];
         foreach (haptic_conversion_actions() as $key => $action) {
             $config['preview'][$key] = $action[0];
